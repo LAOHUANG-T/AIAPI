@@ -1,0 +1,18 @@
+# 统一换行符，避免 Windows / macOS / Linux 之间的 diff 噪音
+* text=auto eol=lf
+
+# Windows 脚本需要 CRLF
+*.bat text eol=crlf
+
+# 二进制文件不做换行转换
+*.jar binary
+*.jks binary
+*.keystore binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.apk binary
+*.aab binary
+
+# 让 GitHub 不要把 Gradle wrapper 当作文档统计语言
+gradle/wrapper/gradle-wrapper.jar binary

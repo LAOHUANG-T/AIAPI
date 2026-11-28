@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    启动背景：纯色 + 居中的品牌标识，避免冷启动白屏。
+    使用 bitmap-less 的 layer-list，绘制开销极低。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/launch_bg" />
+    <item
+        android:gravity="center"
+        android:width="96dp"
+        android:height="96dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/launch_mark" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</layer-list>

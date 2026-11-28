@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI API Client</string>
+
+    <!-- Common -->
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_close">Close</string>
+    <string name="common_share">Share</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_add">Add</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_create">Create</string>
+    <string name="common_switch">Switch</string>
+    <string name="common_choose">Select</string>
+    <string name="common_show">Show</string>
+    <string name="common_hide">Hide</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_more">More</string>
+    <string name="common_new">New</string>
+    <string name="common_send">Send</string>
+    <string name="common_stop">Stop</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_none">No data</string>
+    <string name="common_unknown_error">Unknown error</string>
+
+    <!-- Navigation -->
+    <string name="nav_chat">Chat</string>
+    <string name="nav_logs">Logs</string>
+    <string name="nav_settings">Config</string>
+    <string name="nav_workbench">Workbench</string>
+
+    <!-- Chat -->
+    <string name="chat_title_default">AI Workbench</string>
+    <string name="chat_empty_title">No conversations yet</string>
+    <string name="chat_empty_no_provider">Add an OpenAI or Anthropic API configuration in Config first</string>
+    <string name="chat_empty_no_session">Create a conversation and pick an AI model and mode</string>
+    <string name="chat_new_session">New chat</string>
+    <string name="chat_input_hint">Type a message…</string>
+    <string name="chat_generating">Generating…</string>
+    <string name="chat_thinking">Thinking…</string>
+    <string name="chat_session_list">Conversations</string>
+    <string name="chat_export_session">Export conversation</string>
+    <string name="chat_session_settings">Conversation settings</string>
+    <string name="chat_retry_hint">Last request failed</string>
+    <string name="chat_delete_message">Delete message</string>
+    <string name="chat_you">You</string>
+    <string name="chat_copy_done">Copied</string>
+    <string name="chat_request_failed">⚠️ Request failed: %1$s</string>
+    <string name="chat_cancelled">Cancelled</string>
+
+    <!-- Modes -->
+    <string name="mode_chat">Chat mode</string>
+    <string name="mode_work">Work mode</string>
+    <string name="mode_chat_desc">Free-form conversation with context, good for Q&amp;A and writing</string>
+    <string name="mode_work_desc">Task-oriented, produces structured results and action plans</string>
+    <string name="mode_chat_short">Free chat</string>
+    <string name="mode_work_short">Task-driven</string>
+
+    <!-- Work mode levels -->
+    <string name="level_read_only">Read-only</string>
+    <string name="level_read_only_desc">Analysis and answers only, no write actions</string>
+    <string name="level_assisted">Assisted</string>
+    <string name="level_assisted_desc">Generate plans and code, executed after your confirmation</string>
+    <string name="level_autonomous">Autonomous</string>
+    <string name="level_autonomous_desc">Directly produce structured tasks and execution steps</string>
+    <string name="level_permission">Work permission level</string>
+
+    <!-- Session drawer -->
+    <string name="drawer_sessions">Conversations</string>
+    <string name="drawer_session_count">%1$d conversations</string>
+    <string name="drawer_empty_title">No conversations</string>
+    <string name="drawer_empty_desc">Tap + in the corner to create one</string>
+    <string name="drawer_pin">Pin</string>
+    <string name="drawer_unpin">Unpin</string>
+    <string name="drawer_delete_session">Delete conversation</string>
+
+    <!-- New / settings session -->
+    <string name="session_new_title">New conversation</string>
+    <string name="session_settings_title">Conversation settings</string>
+    <string name="session_choose_provider">Choose AI configuration</string>
+    <string name="session_no_provider_hint">No configuration available. Add one in the Config tab first.</string>
+    <string name="session_mode">Interaction mode</string>
+    <string name="session_system_prompt">System prompt (optional)</string>
+    <string name="session_system_prompt_edit">System prompt</string>
+    <string name="session_system_prompt_hint">e.g. You are a senior Android engineer…</string>
+    <string name="session_system_prompt_edit_hint">Define the AI\u2019s role and behavior…</string>
+    <string name="session_provider">AI configuration</string>
+    <string name="session_model">Model</string>
+    <string name="session_custom_model">Custom model name</string>
+    <string name="session_not_selected">Not selected</string>
+    <string name="session_default_model">Default</string>
+    <string name="session_export_title">Export conversation</string>
+
+    <!-- Reasoning -->
+    <string name="reasoning_title">Reasoning</string>
+    <string name="reasoning_streaming">Thinking…</string>
+    <string name="reasoning_chars">%1$d chars</string>
+    <string name="reasoning_expand">Expand reasoning</string>
+    <string name="reasoning_collapse">Collapse reasoning</string>
+
+    <!-- Logs -->
+    <string name="logs_title">Logs &amp; reports</string>
+    <string name="logs_generate_report">Generate report</string>
+    <string name="logs_clear">Clear logs</string>
+    <string name="logs_empty_title">No call logs yet</string>
+    <string name="logs_empty_desc">Once you start chatting, latency, tokens and status of each call are recorded here</string>
+    <string name="logs_overview">Overview</string>
+    <string name="logs_overview_sub">Cumulative call statistics</string>
+    <string name="logs_calls">Calls</string>
+    <string name="logs_success_rate">Success rate</string>
+    <string name="logs_tokens">Total tokens</string>
+    <string name="logs_avg_latency">Avg latency</string>
+    <string name="logs_details">Call details</string>
+    <string name="logs_details_sub">Latest %1$d records</string>
+    <string name="logs_report_title">Analysis report</string>
+    <string name="logs_report_subject">AI Call Analysis Report</string>
+    <string name="logs_share_report">Share report</string>
+    <string name="logs_clear_title">Clear logs?</string>
+    <string name="logs_clear_message">All call records will be permanently deleted. This cannot be undone.</string>
+    <string name="logs_request">Request</string>
+    <string name="logs_error_prefix">Error: %1$s</string>
+    <string name="logs_status_success">Success</string>
+    <string name="logs_status_error">Failed</string>
+    <string name="logs_status_cancelled">Cancelled</string>
+    <string name="logs_summary_empty">No call records</string>
+    <string name="logs_summary">%1$d calls · %2$d%% success · %3$d tokens · avg %4$dms</string>
+
+    <!-- Report content -->
+    <string name="report_title">AI Call Analysis Report</string>
+    <string name="report_generated_at">Generated at</string>
+    <string name="report_s1">1. Overview</string>
+    <string name="report_metric">Metric</string>
+    <string name="report_value">Value</string>
+    <string name="report_total_calls">Total calls</string>
+    <string name="report_success_calls">Successful</string>
+    <string name="report_error_calls">Failed</string>
+    <string name="report_cancelled_calls">Cancelled</string>
+    <string name="report_success_rate">Success rate</string>
+    <string name="report_prompt_tokens">Prompt tokens</string>
+    <string name="report_completion_tokens">Completion tokens</string>
+    <string name="report_total_tokens">Total tokens</string>
+    <string name="report_avg_latency">Average latency</string>
+    <string name="report_s2">2. By provider</string>
+    <string name="report_s3">3. By model</string>
+    <string name="report_s4">4. By mode</string>
+    <string name="report_s5">5. Errors</string>
+    <string name="report_s6">6. Call details (latest 30)</string>
+    <string name="report_s7">7. Conversations</string>
+    <string name="report_provider">Provider</string>
+    <string name="report_model">Model</string>
+    <string name="report_mode">Mode</string>
+    <string name="report_calls">Calls</string>
+    <string name="report_success">Success</string>
+    <string name="report_tokens">Tokens</string>
+    <string name="report_latency">Avg latency</string>
+    <string name="report_time">Time</string>
+    <string name="report_status">Status</string>
+    <string name="report_error_detail">Error</string>
+    <string name="report_request_summary">Request</string>
+    <string name="report_sessions_count">Conversations</string>
+    <string name="report_sessions_desc">Description</string>
+    <string name="report_total_sessions">Total retained conversations</string>
+    <string name="report_work_sessions">of which in work mode</string>
+    <string name="report_footer">Generated automatically by AI API Client</string>
+
+    <!-- Providers -->
+    <string name="provider_openai_compatible">OpenAI Compatible</string>
+
+    <!-- Settings -->
+    <string name="settings_title">API configurations</string>
+    <string name="settings_subtitle">%1$d configured endpoints</string>
+    <string name="settings_empty_title">No API configuration yet</string>
+    <string name="settings_empty_desc">Add an OpenAI or Anthropic endpoint and key to start chatting. Keys stay on this device only.</string>
+    <string name="settings_add_config">Add configuration</string>
+    <string name="settings_configured">Configured endpoints</string>
+    <string name="settings_configured_sub">Tap to edit</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_sub">Local-first · no cloud relay</string>
+    <string name="settings_about_text">Supports OpenAI, Anthropic and compatible endpoints. All conversations, logs and keys are stored in the local database on your device and never pass through any third-party server.</string>
+    <string name="settings_enabled">Enabled</string>
+    <string name="settings_disabled">Disabled</string>
+    <string name="settings_no_key">No key set</string>
+    <string name="settings_delete_title">Delete configuration?</string>
+    <string name="settings_delete_message">This removes \u201c%1$s\u201d and its API key. Existing conversations are kept.</string>
+    <string name="settings_editor_add">Add API configuration</string>
+    <string name="settings_editor_edit">Edit API configuration</string>
+    <string name="settings_provider">Provider</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_name_hint">e.g. My GPT-4o</string>
+    <string name="settings_base_url">Base URL</string>
+    <string name="settings_api_key">API Key</string>
+    <string name="settings_default_model">Default model</string>
+    <string name="settings_model_list">Model list (comma separated, optional)</string>
+    <string name="settings_model_list_hint">gpt-4o, gpt-4o-mini, o3-mini</string>
+    <string name="settings_temperature">Temperature</string>
+    <string name="settings_max_tokens">Max output tokens</string>
+    <string name="settings_enable_config">Enable this configuration</string>
+    <string name="settings_enable_config_desc">Disabled ones are hidden when creating a conversation</string>
+    <string name="settings_need_name">Please enter a name</string>
+    <string name="settings_need_key">Please enter an API key</string>
+    <string name="settings_saved">Configuration saved</string>
+    <string name="settings_deleted">Configuration deleted</string>
+
+    <!-- Language -->
+    <string name="language_title">Language</string>
+    <string name="language_subtitle">Choose the display language</string>
+    <string name="language_follow_system">Follow system</string>
+    <string name="language_chinese">简体中文</string>
+    <string name="language_english">English</string>
+    <string name="language_section">Display language</string>
+
+    <!-- Misc -->
+    <string name="notice_logs_cleared">Logs cleared</string>
+    <string name="notice_session_updated">Conversation settings updated</string>
+    <string name="error_session_not_found">Conversation not found</string>
+    <string name="error_provider_not_found">The AI configuration bound to this conversation is missing. Please pick a model again.</string>
+    <string name="error_missing_api_key">This AI configuration has no API key. Complete it in Config.</string>
+    <string name="error_network">Network request failed</string>
+    <string name="new_session_default_title">New chat</string>
+    <string name="clipboard_message_label">Message</string>
+</resources>

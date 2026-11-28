@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- 启动屏配色：与应用深色背景一致，避免冷启动白屏 -->
+    <color name="launch_bg">#0B0E14</color>
+    <color name="launch_mark">#141A26</color>
+</resources>

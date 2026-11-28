@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI API接入软件</string>
+
+    <!-- 通用 -->
+    <string name="common_ok">确定</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_save">保存</string>
+    <string name="common_delete">删除</string>
+    <string name="common_close">关闭</string>
+    <string name="common_share">分享</string>
+    <string name="common_edit">编辑</string>
+    <string name="common_add">添加</string>
+    <string name="common_clear">清空</string>
+    <string name="common_create">创建</string>
+    <string name="common_switch">切换</string>
+    <string name="common_choose">选择</string>
+    <string name="common_show">显示</string>
+    <string name="common_hide">隐藏</string>
+    <string name="common_retry">重试</string>
+    <string name="common_more">更多</string>
+    <string name="common_new">新建</string>
+    <string name="common_send">发送</string>
+    <string name="common_stop">停止</string>
+    <string name="common_copy">复制内容</string>
+    <string name="common_none">暂无数据</string>
+    <string name="common_unknown_error">未知错误</string>
+
+    <!-- 导航 -->
+    <string name="nav_chat">对话</string>
+    <string name="nav_logs">日志</string>
+    <string name="nav_settings">配置</string>
+    <string name="nav_workbench">工作台</string>
+
+    <!-- 聊天页 -->
+    <string name="chat_title_default">AI 工作台</string>
+    <string name="chat_empty_title">还没有会话</string>
+    <string name="chat_empty_no_provider">请先在「配置」中添加 OpenAI 或 Anthropic 的 API 配置</string>
+    <string name="chat_empty_no_session">创建一个新会话，选择 AI 模型与工作模式</string>
+    <string name="chat_new_session">新建会话</string>
+    <string name="chat_input_hint">输入消息…</string>
+    <string name="chat_generating">生成中…</string>
+    <string name="chat_thinking">正在思考…</string>
+    <string name="chat_session_list">会话列表</string>
+    <string name="chat_export_session">导出会话</string>
+    <string name="chat_session_settings">会话设置</string>
+    <string name="chat_retry_hint">上次请求未成功</string>
+    <string name="chat_delete_message">删除消息</string>
+    <string name="chat_you">你</string>
+    <string name="chat_copy_done">已复制</string>
+    <string name="chat_request_failed">⚠️ 请求失败：%1$s</string>
+    <string name="chat_cancelled">已取消</string>
+
+    <!-- 模式 -->
+    <string name="mode_chat">聊天模式</string>
+    <string name="mode_work">工作模式</string>
+    <string name="mode_chat_desc">自由对话，保留上下文，适合问答与创作</string>
+    <string name="mode_work_desc">面向任务，产出结构化结果与执行计划</string>
+    <string name="mode_chat_short">自由对话</string>
+    <string name="mode_work_short">任务导向</string>
+
+    <!-- 工作模式权限级别 -->
+    <string name="level_read_only">只读</string>
+    <string name="level_read_only_desc">只允许分析与回答，不产生任何写操作</string>
+    <string name="level_assisted">辅助</string>
+    <string name="level_assisted_desc">允许生成方案与代码，由用户确认后执行</string>
+    <string name="level_autonomous">自动</string>
+    <string name="level_autonomous_desc">允许直接生成结构化任务与执行步骤</string>
+    <string name="level_permission">工作权限级别</string>
+
+    <!-- 会话抽屉 -->
+    <string name="drawer_sessions">会话</string>
+    <string name="drawer_session_count">%1$d 个会话</string>
+    <string name="drawer_empty_title">暂无会话</string>
+    <string name="drawer_empty_desc">点击右上角 + 创建</string>
+    <string name="drawer_pin">置顶</string>
+    <string name="drawer_unpin">取消置顶</string>
+    <string name="drawer_delete_session">删除会话</string>
+
+    <!-- 新建/设置会话 -->
+    <string name="session_new_title">新建会话</string>
+    <string name="session_settings_title">会话设置</string>
+    <string name="session_choose_provider">选择 AI 配置</string>
+    <string name="session_no_provider_hint">没有可用的配置，请先在「配置」页面添加。</string>
+    <string name="session_mode">交互模式</string>
+    <string name="session_system_prompt">系统提示词（可选）</string>
+    <string name="session_system_prompt_edit">系统提示词</string>
+    <string name="session_system_prompt_hint">例如：你是一位资深 Android 工程师…</string>
+    <string name="session_system_prompt_edit_hint">定义 AI 的角色与行为准则…</string>
+    <string name="session_provider">AI 配置</string>
+    <string name="session_model">模型</string>
+    <string name="session_custom_model">自定义模型名</string>
+    <string name="session_not_selected">未选择</string>
+    <string name="session_default_model">默认</string>
+    <string name="session_export_title">导出会话</string>
+
+    <!-- 思考块 -->
+    <string name="reasoning_title">思考过程</string>
+    <string name="reasoning_streaming">正在思考…</string>
+    <string name="reasoning_chars">%1$d 字</string>
+    <string name="reasoning_expand">展开思考</string>
+    <string name="reasoning_collapse">收起思考</string>
+
+    <!-- 日志页 -->
+    <string name="logs_title">日志与报告</string>
+    <string name="logs_generate_report">生成报告</string>
+    <string name="logs_clear">清空日志</string>
+    <string name="logs_empty_title">暂无调用日志</string>
+    <string name="logs_empty_desc">发起对话后，这里会记录每次调用的耗时、Token 与状态</string>
+    <string name="logs_overview">总览</string>
+    <string name="logs_overview_sub">累计调用统计</string>
+    <string name="logs_calls">调用次数</string>
+    <string name="logs_success_rate">成功率</string>
+    <string name="logs_tokens">Token 总量</string>
+    <string name="logs_avg_latency">平均耗时</string>
+    <string name="logs_details">调用明细</string>
+    <string name="logs_details_sub">最近 %1$d 条记录</string>
+    <string name="logs_report_title">分析报告</string>
+    <string name="logs_report_subject">AI 调用分析报告</string>
+    <string name="logs_share_report">分享报告</string>
+    <string name="logs_clear_title">清空日志？</string>
+    <string name="logs_clear_message">所有调用记录将被永久删除，此操作不可恢复。</string>
+    <string name="logs_request">请求</string>
+    <string name="logs_error_prefix">错误：%1$s</string>
+    <string name="logs_status_success">成功</string>
+    <string name="logs_status_error">失败</string>
+    <string name="logs_status_cancelled">取消</string>
+    <string name="logs_summary_empty">暂无调用记录</string>
+    <string name="logs_summary">%1$d 次调用 · 成功率 %2$d%% · %3$d tokens · 平均 %4$dms</string>
+
+    <!-- 报告内容 -->
+    <string name="report_title">AI 调用分析报告</string>
+    <string name="report_generated_at">生成时间</string>
+    <string name="report_s1">一、总体概览</string>
+    <string name="report_metric">指标</string>
+    <string name="report_value">数值</string>
+    <string name="report_total_calls">调用总次数</string>
+    <string name="report_success_calls">成功次数</string>
+    <string name="report_error_calls">失败次数</string>
+    <string name="report_cancelled_calls">取消次数</string>
+    <string name="report_success_rate">成功率</string>
+    <string name="report_prompt_tokens">输入 Token 总量</string>
+    <string name="report_completion_tokens">输出 Token 总量</string>
+    <string name="report_total_tokens">Token 合计</string>
+    <string name="report_avg_latency">平均响应耗时</string>
+    <string name="report_s2">二、按提供商统计</string>
+    <string name="report_s3">三、按模型统计</string>
+    <string name="report_s4">四、按模式统计</string>
+    <string name="report_s5">五、异常明细</string>
+    <string name="report_s6">六、调用明细（最近 30 条）</string>
+    <string name="report_s7">七、会话统计</string>
+    <string name="report_provider">提供商</string>
+    <string name="report_model">模型</string>
+    <string name="report_mode">模式</string>
+    <string name="report_calls">调用</string>
+    <string name="report_success">成功</string>
+    <string name="report_tokens">Token</string>
+    <string name="report_latency">平均耗时</string>
+    <string name="report_time">时间</string>
+    <string name="report_status">状态</string>
+    <string name="report_error_detail">错误</string>
+    <string name="report_request_summary">请求摘要</string>
+    <string name="report_sessions_count">会话数</string>
+    <string name="report_sessions_desc">说明</string>
+    <string name="report_total_sessions">当前保留的会话总数</string>
+    <string name="report_work_sessions">其中工作模式会话</string>
+    <string name="report_footer">本报告由 AI API 接入软件自动生成</string>
+
+    <!-- 提供商 -->
+    <string name="provider_openai_compatible">OpenAI 兼容</string>
+
+    <!-- 配置页 -->
+    <string name="settings_title">API 配置</string>
+    <string name="settings_subtitle">%1$d 个已配置端点</string>
+    <string name="settings_empty_title">尚未添加 API 配置</string>
+    <string name="settings_empty_desc">添加 OpenAI 或 Anthropic 的端点与密钥后即可开始对话。密钥仅保存在本机。</string>
+    <string name="settings_add_config">添加配置</string>
+    <string name="settings_configured">已配置端点</string>
+    <string name="settings_configured_sub">点击可编辑</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_sub">本地优先 · 无云端中转</string>
+    <string name="settings_about_text">支持 OpenAI 与 Anthropic 及兼容端点，所有会话、日志与密钥均保存在设备本地数据库中，不经过任何第三方服务器。</string>
+    <string name="settings_enabled">启用</string>
+    <string name="settings_disabled">停用</string>
+    <string name="settings_no_key">未设置密钥</string>
+    <string name="settings_delete_title">删除配置？</string>
+    <string name="settings_delete_message">将删除「%1$s」及其 API Key。已创建的会话仍会保留。</string>
+    <string name="settings_editor_add">添加 API 配置</string>
+    <string name="settings_editor_edit">编辑 API 配置</string>
+    <string name="settings_provider">提供商</string>
+    <string name="settings_name">配置名称</string>
+    <string name="settings_name_hint">例如：我的 GPT-4o</string>
+    <string name="settings_base_url">Base URL</string>
+    <string name="settings_api_key">API Key</string>
+    <string name="settings_default_model">默认模型</string>
+    <string name="settings_model_list">可选模型列表（逗号分隔，可留空）</string>
+    <string name="settings_model_list_hint">gpt-4o, gpt-4o-mini, o3-mini</string>
+    <string name="settings_temperature">温度</string>
+    <string name="settings_max_tokens">最大输出 Token</string>
+    <string name="settings_enable_config">启用此配置</string>
+    <string name="settings_enable_config_desc">停用后不会出现在新建会话列表中</string>
+    <string name="settings_need_name">请填写配置名称</string>
+    <string name="settings_need_key">请填写 API Key</string>
+    <string name="settings_saved">配置已保存</string>
+    <string name="settings_deleted">配置已删除</string>
+
+    <!-- 语言设置 -->
+    <string name="language_title">语言</string>
+    <string name="language_subtitle">选择应用显示语言</string>
+    <string name="language_follow_system">跟随系统</string>
+    <string name="language_chinese">简体中文</string>
+    <string name="language_english">English</string>
+    <string name="language_section">显示语言</string>
+
+    <!-- 其他 -->
+    <string name="notice_logs_cleared">日志已清空</string>
+    <string name="notice_session_updated">会话设置已更新</string>
+    <string name="error_session_not_found">会话不存在</string>
+    <string name="error_provider_not_found">未找到该会话绑定的 AI 配置，请重新选择模型</string>
+    <string name="error_missing_api_key">AI 配置缺少 API Key，请到「配置」中补全</string>
+    <string name="error_network">网络请求失败</string>
+    <string name="new_session_default_title">新会话</string>
+    <string name="clipboard_message_label">消息</string>
+</resources>

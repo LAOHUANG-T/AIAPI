@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用主主题 -->
+    <style name="Theme.AIAPI接入软件" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#0B0E14</item>
+        <item name="android:navigationBarColor">#0B0E14</item>
+        <item name="android:windowBackground">#0B0E14</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!--
+        启动主题：与内容页背景同色，避免冷启动时的白屏闪烁。
+        直接绘制纯色背景，比等待 Compose 首帧快得多。
+    -->
+    <style name="Theme.AIAPI接入软件.Starting" parent="Theme.AIAPI接入软件">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+</resources>

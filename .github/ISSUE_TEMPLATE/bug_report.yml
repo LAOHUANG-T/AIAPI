@@ -1,0 +1,75 @@
+name: Bug 报告 / Bug report
+description: 报告可复现的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索是否已有相同 Issue，并确认使用最新版本。
+        请**不要**粘贴真实 API Key、完整会话内容或 `aiapi.db`。
+
+  - type: input
+    id: app-version
+    attributes:
+      label: 应用版本
+      description: 配置页底部或「关于」中显示的版本号
+      placeholder: "1.2 (versionCode 6)"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      placeholder: "Redmi 9A / Android 10 (API 29)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: 相关厂商
+      multiple: true
+      options:
+        - OpenAI
+        - Anthropic
+        - OpenAI 兼容（DeepSeek / Moonshot / Ollama 等）
+        - 与厂商无关
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 进入「配置」添加 Anthropic 配置
+        2. 新建工作模式会话
+        3. 发送包含代码块的消息
+        4. 观察：...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 如有报错，请粘贴脱敏后的错误信息
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 截图、录屏、日志片段等（请先隐去敏感信息）
+    validations:
+      required: false

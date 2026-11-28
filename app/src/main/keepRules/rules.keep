@@ -1,0 +1,41 @@
+# AGP 会把 src/main/keepRules 下所有文件合并后传给 R8。
+# 更多信息：https://d.android.com/r/tools/r8/keep-rules
+
+# ---------------------------------------------------------------- 属性
+-keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+
+# ---------------------------------------------------------------- Kotlin
+# Kotlin 标准库/协程内部存在包级（package-private）交叉引用，
+# 混淆后会破坏访问资格并抛出 IllegalAccessError。
+# 保留整个 kotlin / kotlinx 命名空间（不做重命名与裁剪）。
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
+-dontwarn kotlin.**
+-dontwarn kotlinx.**
+
+# 保留 Kotlin 元数据（序列化与 Compose 编译器依赖）
+-keepclasseswithmembers class * {
+    kotlin.Metadata <fields>;
+}
+
+# ---------------------------------------------------------------- 序列化
+-keepclassmembers @kotlinx.serialization.Serializable class ** { *; }
+-keep,includedescriptorclasses class net.laohuangmc.aiapi.**$$serializer { *; }
+-keepclassmembers class net.laohuangmc.aiapi.** {
+    *** Companion;
+}
+-keepclasseswithmembers class net.laohuangmc.aiapi.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# ---------------------------------------------------------------- OkHttp
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+# ---------------------------------------------------------------- 应用入口
+-keep class net.laohuangmc.aiapi.MainActivity { *; }
+-keep class net.laohuangmc.aiapi.AiApiApp { *; }

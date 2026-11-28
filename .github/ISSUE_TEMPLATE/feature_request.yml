@@ -1,0 +1,48 @@
+name: 功能建议 / Feature request
+description: 提出新功能或改进建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提出建议前，请先查看 README 的「路线图」一节，避免重复。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题是
+      description: 描述使用场景与痛点，而不是直接给方案
+      placeholder: "在多个配置之间切换时，每次都要重新选择模型，比较费事……"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的方案
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      multiple: true
+      options:
+        - 对话 / 流式渲染
+        - 配置与厂商接入
+        - 日志与报告
+        - 界面与主题
+        - 多语言
+        - 性能
+        - 其他
+    validations:
+      required: false
