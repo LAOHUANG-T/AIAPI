@@ -28,7 +28,12 @@ data class SessionEntity(
     val model: String,
     val mode: String,
     val systemPrompt: String,
-    val workModeLevel: String = "ASSISTED",
+    /** 工作区权限档位：STRICT / WORKSPACE_WRITE / FULL */
+    val permissionLevel: String = "STRICT",
+    /** SAF 工作目录 URI，未设置时为 null */
+    val workspaceUri: String? = null,
+    /** 是否启用联网搜索 */
+    val searchEnabled: Boolean = false,
     val pinned: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
@@ -40,16 +45,34 @@ data class SessionEntity(
 data class MessageEntity(
     val id: Long = 0,
     val sessionId: Long,
-    /** user / assistant / system */
+    /** user / assistant / system / tool */
     val role: String,
     val content: String,
     /** 思考过程（推理模型的思维链），与正文分开存储 */
     val reasoning: String = "",
+    /** 本轮工具调用记录，JSON 数组 */
+    val toolCalls: String = "[]",
+    /** 附件元数据，JSON 数组 */
+    val attachments: String = "[]",
     val createdAt: Long = System.currentTimeMillis(),
     val promptTokens: Int = 0,
     val completionTokens: Int = 0,
     val latencyMs: Long = 0,
     val error: Boolean = false
+)
+
+/**
+ * 联网搜索配置。
+ */
+data class SearchConfigEntity(
+    val id: Long = 0,
+    val name: String,
+    /** BRAVE / SEARXNG */
+    val provider: String,
+    val endpoint: String,
+    val apiKey: String = "",
+    val enabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 /**

@@ -38,7 +38,7 @@ import net.laohuangmc.aiapi.R
 import net.laohuangmc.aiapi.data.db.ProviderEntity
 import net.laohuangmc.aiapi.data.db.SessionEntity
 import net.laohuangmc.aiapi.data.model.ChatMode
-import net.laohuangmc.aiapi.data.model.WorkModeLevel
+import net.laohuangmc.aiapi.workspace.PermissionLevel
 
 @Composable
 fun SessionSettingsSheet(
@@ -49,7 +49,7 @@ fun SessionSettingsSheet(
 ) {
     var systemPrompt by remember { mutableStateOf(session.systemPrompt) }
     var mode by remember { mutableStateOf(ChatMode.fromName(session.mode)) }
-    var level by remember { mutableStateOf(session.workModeLevel) }
+    var level by remember { mutableStateOf(PermissionLevel.fromName(session.permissionLevel)) }
     var providerId by remember { mutableStateOf(session.providerId) }
     var model by remember { mutableStateOf(session.model) }
     var providerMenu by remember { mutableStateOf(false) }
@@ -206,20 +206,20 @@ fun SessionSettingsSheet(
                 if (mode == ChatMode.WORK) {
                     Spacer(Modifier.height(12.dp))
                     FieldLabel(stringResource(R.string.level_permission))
-                    WorkModeLevel.entries.forEach { l ->
+                    PermissionLevel.entries.forEach { l ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 5.dp)
                                 .clip(MaterialTheme.shapes.extraSmall)
                                 .background(
-                                    if (level == l.name) {
+                                    if (level == l) {
                                         MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHigh
                                     }
                                 )
-                                .clickable { level = l.name }
+                                .clickable { level = l }
                                 .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Text(
@@ -258,7 +258,7 @@ fun SessionSettingsSheet(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(systemPrompt, mode, level, providerId, model) }
+                onClick = { onSave(systemPrompt, mode, level.name, providerId, model) }
             ) {
                 Text(
                     stringResource(R.string.common_save),

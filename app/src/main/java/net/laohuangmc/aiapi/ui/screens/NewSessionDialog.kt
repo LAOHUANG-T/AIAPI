@@ -39,20 +39,39 @@ import androidx.compose.ui.unit.dp
 import net.laohuangmc.aiapi.R
 import net.laohuangmc.aiapi.data.db.ProviderEntity
 import net.laohuangmc.aiapi.data.model.ChatMode
-import net.laohuangmc.aiapi.data.model.WorkModeLevel
+import net.laohuangmc.aiapi.ui.components.PermissionWarningDialog
+import net.laohuangmc.aiapi.ui.components.WorkspacePicker
 import net.laohuangmc.aiapi.ui.icons.AppIcons
+import net.laohuangmc.aiapi.workspace.PermissionLevel
 
 @Composable
 fun NewSessionDialog(
     providers: List<ProviderEntity>,
     onDismiss: () -> Unit,
-    onCreate: (ProviderEntity, ChatMode, String, String) -> Unit
+    onCreate: (ProviderEntity, ChatMode, String, String, String?, Boolean) -> Unit
 ) {
     val enabledProviders = remember(providers) { providers.filter { it.enabled } }
     var selectedProvider by remember { mutableStateOf(enabledProviders.firstOrNull()) }
     var mode by remember { mutableStateOf(ChatMode.CHAT) }
-    var workLevel by remember { mutableStateOf(WorkModeLevel.ASSISTED) }
+    var workLevel by remember { mutableStateOf(PermissionLevel.STRICT) }
     var systemPrompt by remember { mutableStateOf("") }
+    var searchEnabled by remember { mutableStateOf(false) }
+    var workspaceUri by remember { mutableStateOf<String?>(null) }
+    var showFullWarning by remember { mutableStateOf(false) }
+
+    // 工作目录选取器
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val workspaceManager = remember {
+        (context.applicationContext as net.laohuangmc.aiapi.AiApiApp).workspaceManager
+    }
+    val pickDirLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            workspaceManager.persistPermission(uri)
+            workspaceUri = uri.toString()
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -107,13 +126,70 @@ fun NewSessionDialog(
                 if (mode == ChatMode.WORK) {
                     Spacer(Modifier.height(14.dp))
                     FieldLabel(stringResource(R.string.level_permission))
-                    WorkModeLevel.entries.forEach { level ->
+                    PermissionLevel.entries.forEach { level ->
                         LevelRow(
                             level = level,
                             selected = workLevel == level,
-                            onClick = { workLevel = level }
+                            onClick = {
+                                if (level == PermissionLevel.FULL &&
+                                    workLevel != PermissionLevel.FULL
+                                ) {
+                                    showFullWarning = true
+                                } else {
+                                    workLevel = level
+                                }
+                            }
+                        )
+                        // 当前选中档位的警告说明
+                        if (workLevel == level) {
+                            Text(
+                                text = stringResource(level.warningRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (level == PermissionLevel.FULL) {
+                                    net.laohuangmc.aiapi.ui.theme.AccentAmber
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(start = 10.dp, bottom = 6.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    FieldLabel(stringResource(R.string.workspace_section))
+                    WorkspacePicker(
+                        displayName = remember(workspaceUri) {
+                            workspaceManager.displayName(workspaceUri)
+                        },
+                        accessible = workspaceUri == null ||
+                            workspaceManager.isAccessible(workspaceUri),
+                        onPick = { pickDirLauncher.launch(null) },
+                        onClear = { workspaceUri = null }
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+                // 联网搜索（两种模式均可用）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.search_enabled),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.search_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    androidx.compose.material3.Switch(
+                        checked = searchEnabled,
+                        onCheckedChange = { searchEnabled = it }
+                    )
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -144,7 +220,14 @@ fun NewSessionDialog(
             TextButton(
                 onClick = {
                     selectedProvider?.let {
-                        onCreate(it, mode, systemPrompt, workLevel.name)
+                        onCreate(
+                            it,
+                            mode,
+                            systemPrompt,
+                            workLevel.name,
+                            if (mode == ChatMode.WORK) workspaceUri else null,
+                            searchEnabled
+                        )
                     }
                 },
                 enabled = selectedProvider != null
@@ -159,6 +242,17 @@ fun NewSessionDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
+
+    // 完全权限二次确认
+    if (showFullWarning) {
+        PermissionWarningDialog(
+            onConfirm = {
+                workLevel = PermissionLevel.FULL
+                showFullWarning = false
+            },
+            onDismiss = { showFullWarning = false }
+        )
+    }
 }
 
 @Composable
@@ -263,7 +357,7 @@ private fun ModeCard(
 
 @Composable
 private fun LevelRow(
-    level: WorkModeLevel,
+    level: PermissionLevel,
     selected: Boolean,
     onClick: () -> Unit
 ) {
@@ -287,7 +381,7 @@ private fun LevelRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (level == WorkModeLevel.AUTONOMOUS) {
+            imageVector = if (level == PermissionLevel.FULL) {
                 AppIcons.Construction
             } else {
                 AppIcons.Chat

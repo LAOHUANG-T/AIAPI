@@ -39,3 +39,18 @@
 # ---------------------------------------------------------------- 应用入口
 -keep class net.laohuangmc.aiapi.MainActivity { *; }
 -keep class net.laohuangmc.aiapi.AiApiApp { *; }
+
+# ---------------------------------------------------------------- Shizuku
+-keep class rikka.shizuku.** { *; }
+-dontwarn rikka.shizuku.**
+
+# ---------------------------------------------------------------- Jsoup
+-keep class org.jsoup.** { *; }
+-dontwarn org.jsoup.**
+
+# ---------------------------------------------------------------- DocumentFile
+-keep class androidx.documentfile.** { *; }
+
+# ---------------------------------------------------------------- 工具调用（序列化）
+-keep class net.laohuangmc.aiapi.agent.ToolCallRecord { *; }
+-keepclassmembers class net.laohuangmc.aiapi.agent.** { *; }

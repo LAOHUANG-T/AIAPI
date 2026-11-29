@@ -14,6 +14,7 @@ import net.laohuangmc.aiapi.network.AiRequest
 import net.laohuangmc.aiapi.network.DeltaKind
 import net.laohuangmc.aiapi.network.ProviderKind
 import net.laohuangmc.aiapi.network.StreamEvent
+import net.laohuangmc.aiapi.workspace.PermissionLevel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -23,7 +24,13 @@ import kotlinx.coroutines.flow.flow
  */
 class ChatRepository(
     private val db: AppDatabase,
-    private val client: AiClient
+    private val client: AiClient,
+    /** 工作模式工具调用所需的依赖，延迟注入避免启动开销 */
+    private val toolRegistry: net.laohuangmc.aiapi.agent.ToolRegistry? = null,
+    private val toolExecutor: net.laohuangmc.aiapi.agent.ToolExecutor? = null,
+    private val workspaceManager: net.laohuangmc.aiapi.workspace.WorkspaceManager? = null,
+    private val capabilityManager: net.laohuangmc.aiapi.capability.CapabilityManager? = null,
+    private val searchService: net.laohuangmc.aiapi.search.SearchService? = null
 ) {
 
     fun observeSessions(): Flow<List<SessionEntity>> = db.observeSessions()
@@ -42,7 +49,9 @@ class ChatRepository(
         mode: ChatMode,
         systemPrompt: String,
         title: String,
-        workModeLevel: String
+        permissionLevel: String = PermissionLevel.STRICT.name,
+        workspaceUri: String? = null,
+        searchEnabled: Boolean = false
     ): Long {
         val now = System.currentTimeMillis()
         return db.insertSession(
@@ -52,7 +61,9 @@ class ChatRepository(
                 model = provider.model,
                 mode = mode.name,
                 systemPrompt = systemPrompt,
-                workModeLevel = workModeLevel,
+                permissionLevel = permissionLevel,
+                workspaceUri = workspaceUri,
+                searchEnabled = searchEnabled,
                 createdAt = now,
                 updatedAt = now
             )
@@ -71,6 +82,13 @@ class ChatRepository(
     suspend fun getLogs(sessionId: Long? = null) = db.getLogs(sessionId)
     suspend fun getTemplates() = db.getTemplates()
     suspend fun seedTemplates() = db.seedTemplatesIfEmpty()
+
+    // ---------------------------------------------------------- 联网搜索配置
+    fun observeSearchConfigs() = db.observeSearchConfigs()
+    suspend fun getSearchConfigs() = db.getSearchConfigs()
+    suspend fun saveSearchConfig(config: net.laohuangmc.aiapi.data.db.SearchConfigEntity) =
+        db.upsertSearchConfig(config)
+    suspend fun deleteSearchConfig(id: Long) = db.deleteSearchConfig(id)
 
     /**
      * 发送一条用户消息并流式接收回复。
@@ -111,12 +129,32 @@ class ChatRepository(
         )
 
         // 组装上下文（限制最近 30 条，避免超长请求）
-        val history = db.getMessages(sessionId)
+        val recentHistory = db.getMessages(sessionId)
             .filter { it.id != assistantMessageId && it.content.isNotBlank() }
             .takeLast(30)
             .map { AiMessage(it.role, it.content) }
+        val history = recentHistory
 
         val effectiveSystemPrompt = buildSystemPrompt(session)
+
+        // 工作模式且能力齐备时，走 Agent 循环（支持工具调用）
+        val useAgent = session.mode == ChatMode.WORK.name &&
+            toolRegistry != null && toolExecutor != null &&
+            workspaceManager != null && capabilityManager != null
+
+        if (useAgent) {
+            runAgentTurn(
+                sessionId = sessionId,
+                assistantMessageId = assistantMessageId,
+                session = session,
+                provider = provider,
+                userText = userText,
+                history = recentHistory,
+                systemPrompt = effectiveSystemPrompt
+            )
+            return@flow
+        }
+
         val request = AiRequest(
             providerType = provider.type.toProviderKind(),
             baseUrl = provider.baseUrl,
@@ -164,6 +202,8 @@ class ChatRepository(
                         if (event.promptTokens > 0) promptTokens = event.promptTokens
                         if (event.completionTokens > 0) completionTokens = event.completionTokens
                     }
+                    // 普通聊天链路不使用工具，忽略工具事件
+                    is StreamEvent.ToolCallReady -> Unit
                     StreamEvent.Completed -> Unit
                 }
             }
@@ -246,24 +286,293 @@ class ChatRepository(
     }
 
     /**
-     * 根据模式与工作级别合成最终系统提示词。
+     * 工作模式的 Agent 执行路径：支持多轮工具调用。
+     */
+    private suspend fun kotlinx.coroutines.flow.FlowCollector<SendEvent>.runAgentTurn(
+        sessionId: Long,
+        assistantMessageId: Long,
+        session: SessionEntity,
+        provider: ProviderEntity,
+        userText: String,
+        history: List<AiMessage>,
+        systemPrompt: String
+    ) {
+        val registry = toolRegistry ?: return
+        val executor = toolExecutor ?: return
+        val wsManager = workspaceManager ?: return
+        val capManager = capabilityManager ?: return
+
+        val level = net.laohuangmc.aiapi.workspace.PermissionLevel.fromName(session.permissionLevel)
+        val searchConfig = if (session.searchEnabled) {
+            runCatching { db.getEnabledSearchConfig() }.getOrNull()
+        } else {
+            null
+        }
+
+        val toolContext = net.laohuangmc.aiapi.agent.ToolContext(
+            workspaceUri = session.workspaceUri,
+            permissionLevel = level,
+            workspaceManager = wsManager,
+            capabilityManager = capManager,
+            searchService = if (session.searchEnabled) searchService else null,
+            searchConfig = searchConfig
+        )
+
+        val protocol = if (provider.type == ProviderType.ANTHROPIC.name) {
+            net.laohuangmc.aiapi.agent.AnthropicToolProtocol
+        } else {
+            net.laohuangmc.aiapi.agent.OpenAiToolProtocol
+        }
+
+        val loop = net.laohuangmc.aiapi.agent.AgentLoop(client, registry, executor, protocol)
+        val config = net.laohuangmc.aiapi.agent.AgentRunConfig(
+            providerKind = provider.type.toProviderKind(),
+            baseUrl = provider.baseUrl,
+            apiKey = provider.apiKey,
+            model = session.model.ifBlank { provider.model },
+            systemPrompt = systemPrompt,
+            temperature = provider.temperature,
+            maxTokens = provider.maxTokens,
+            permissionLevel = level,
+            searchEnabled = session.searchEnabled,
+            workspaceUri = session.workspaceUri,
+            searchConfig = searchConfig
+        )
+
+        val startedAt = System.currentTimeMillis()
+        val contentBuilder = StringBuilder()
+        val reasoningBuilder = StringBuilder()
+        val toolRecords = mutableListOf<net.laohuangmc.aiapi.agent.ToolCallRecord>()
+        var promptTokens = 0
+        var completionTokens = 0
+        var failure: String? = null
+        var lastEmitAt = 0L
+
+        try {
+            loop.run(
+                history = history,
+                userInput = userText,
+                context = toolContext,
+                config = config
+            ) { event ->
+                when (event) {
+                    is net.laohuangmc.aiapi.agent.AgentEvent.ContentDelta -> {
+                        contentBuilder.append(event.text)
+                        val nowMs = SystemClock.elapsedRealtime()
+                        if (nowMs - lastEmitAt >= STREAM_EMIT_INTERVAL_MS) {
+                            lastEmitAt = nowMs
+                            emit(
+                                SendEvent.Streaming(
+                                    messageId = assistantMessageId,
+                                    reasoning = reasoningBuilder.toString(),
+                                    content = contentBuilder.toString()
+                                )
+                            )
+                        }
+                    }
+
+                    is net.laohuangmc.aiapi.agent.AgentEvent.ReasoningDelta -> {
+                        reasoningBuilder.append(event.text)
+                    }
+
+                    is net.laohuangmc.aiapi.agent.AgentEvent.Usage -> {
+                        promptTokens += event.promptTokens
+                        completionTokens += event.completionTokens
+                    }
+
+                    is net.laohuangmc.aiapi.agent.AgentEvent.ToolFinished -> {
+                        emit(
+                            SendEvent.ToolExecuted(
+                                messageId = assistantMessageId,
+                                toolName = event.result.toolName,
+                                summary = event.result.summary,
+                                success = event.result.success
+                            )
+                        )
+                    }
+
+                    is net.laohuangmc.aiapi.agent.AgentEvent.Done -> {
+                        toolRecords.clear()
+                        toolRecords += event.toolRecords
+                    }
+
+                    is net.laohuangmc.aiapi.agent.AgentEvent.Failed -> {
+                        failure = event.message
+                    }
+
+                    is net.laohuangmc.aiapi.agent.AgentEvent.ToolCallsStarted -> Unit
+                }
+            }
+        } catch (ce: CancellationException) {
+            failure = "Cancelled"
+        } catch (t: Throwable) {
+            failure = t.message ?: "Unknown error"
+        }
+
+        val latency = System.currentTimeMillis() - startedAt
+        val finalText = contentBuilder.toString()
+        val finalReasoning = reasoningBuilder.toString()
+        val isError = failure != null
+
+        // 工具调用记录序列化
+        val toolCallsJson = runCatching {
+            net.laohuangmc.aiapi.network.json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(
+                    net.laohuangmc.aiapi.agent.ToolCallRecord.serializer()
+                ),
+                toolRecords
+            )
+        }.getOrDefault("[]")
+
+        db.updateMessage(
+            MessageEntity(
+                id = assistantMessageId,
+                sessionId = sessionId,
+                role = "assistant",
+                content = finalText.ifBlank {
+                    if (isError) "⚠️ Request failed: $failure" else ""
+                },
+                reasoning = finalReasoning,
+                toolCalls = toolCallsJson,
+                promptTokens = promptTokens,
+                completionTokens = completionTokens,
+                latencyMs = latency,
+                error = isError
+            )
+        )
+
+        db.insertLog(
+            LogEntity(
+                sessionId = sessionId,
+                providerName = provider.name,
+                providerType = provider.type,
+                model = config.model,
+                mode = session.mode,
+                requestPreview = userText.take(400),
+                responsePreview = finalText.take(400),
+                promptTokens = promptTokens,
+                completionTokens = completionTokens,
+                latencyMs = latency,
+                status = if (isError) "ERROR" else "SUCCESS",
+                errorMessage = failure ?: ""
+            )
+        )
+        db.touchSession(sessionId)
+
+        if (session.title == "新会话" || session.title.isBlank()) {
+            db.renameSession(sessionId, userText.take(24).replace("\n", " "))
+        }
+
+        if (!isError && (finalText.isNotEmpty() || finalReasoning.isNotEmpty())) {
+            emit(
+                SendEvent.Streaming(
+                    messageId = assistantMessageId,
+                    reasoning = finalReasoning,
+                    content = finalText
+                )
+            )
+        }
+
+        if (isError) {
+            emit(SendEvent.Failed(failure ?: "Unknown error", assistantMessageId))
+        } else {
+            emit(
+                SendEvent.Done(
+                    messageId = assistantMessageId,
+                    promptTokens = promptTokens,
+                    completionTokens = completionTokens,
+                    latencyMs = latency
+                )
+            )
+        }
+    }
+
+    /**
+     * 根据模式、权限档位、工作目录与搜索开关合成最终系统提示词。
+     *
+     * 重构说明：旧版仅拼接一句「你正在以工作模式协作」，属于名义上的模式。
+     * 新版会告知模型：具体能调用的工具、当前权限的硬约束、工作目录边界、
+     * 以及完成任务时的行为准则。
      */
     private fun buildSystemPrompt(session: SessionEntity): String {
         val base = session.systemPrompt.trim()
         val extra = when (session.mode) {
-            ChatMode.WORK.name -> buildString {
-                appendLine("【工作模式】")
-                appendLine("你正在以工作模式协作。请以结果为导向，输出可执行、可验证的产出。")
-                when (session.workModeLevel) {
-                    "READ_ONLY" -> appendLine("权限级别：只读。仅分析与说明，不提出任何写操作或执行动作。")
-                    "AUTONOMOUS" -> appendLine("权限级别：自动。可直接给出完整的执行步骤与结构化任务清单。")
-                    else -> appendLine("权限级别：辅助。给出完整方案，但任何改动需用户确认后执行。")
-                }
-                appendLine("建议结构：结论 → 关键依据 → 操作步骤 → 风险与验证方式。")
-            }
-            else -> ""
+            ChatMode.WORK.name -> buildWorkModePrompt(session)
+            else -> buildChatModePrompt(session)
         }
         return listOf(base, extra).filter { it.isNotBlank() }.joinToString("\n\n")
+    }
+
+    /** 工作模式：声明工具能力与硬约束。 */
+    private fun buildWorkModePrompt(session: SessionEntity): String {
+        val level = PermissionLevel.fromName(session.permissionLevel)
+        return buildString {
+            appendLine("【工作模式】")
+            appendLine("你正在以任务执行者的身份协作。你的目标不是建议，而是把任务做完。")
+            appendLine()
+
+            appendLine("## 可用工具")
+            appendLine("- list_files(path)：列出目录内容")
+            appendLine("- read_file(path)：读取文件内容")
+            if (level.canWrite) {
+                appendLine("- write_file(path, content)：写入或覆盖文件")
+                appendLine("- create_dir(path)：创建目录")
+                appendLine("- delete_file(path)：删除文件")
+            }
+            if (level.canRunCommand) {
+                appendLine("- run_command(command)：执行 shell 命令")
+            }
+            if (session.searchEnabled) {
+                appendLine("- web_search(query)：联网搜索")
+                appendLine("- fetch_url(url)：抓取网页正文")
+            }
+            appendLine()
+
+            appendLine("## 当前权限：${level.name}")
+            when (level) {
+                PermissionLevel.STRICT -> {
+                    appendLine("你只能读取工作目录内的文件。禁止写入、修改、删除任何文件；禁止执行命令。")
+                    appendLine("如果任务需要写操作，请明确告知用户需要提升权限，不要尝试绕过。")
+                }
+                PermissionLevel.WORKSPACE_WRITE -> {
+                    appendLine("你可以在工作目录内自由读写文件。")
+                    appendLine("执行 shell 命令会弹出用户确认，因此仅在必要时调用，并说明命令用途。")
+                    appendLine("不得尝试访问工作目录之外的路径。")
+                }
+                PermissionLevel.FULL -> {
+                    appendLine("你拥有完整权限：可读写任意可达路径，命令会直接执行。")
+                    appendLine("正因为权限高，你必须格外谨慎：")
+                    appendLine("  • 删改前先读取确认目标内容")
+                    appendLine("  • 优先使用相对路径与工作目录")
+                    appendLine("  • 不确定的命令先解释再执行")
+                    appendLine("  • 绝不执行可能损坏系统的操作（如格式化、清空根目录）")
+                }
+            }
+            session.workspaceUri?.let {
+                appendLine()
+                appendLine("## 工作目录")
+                appendLine("已设置工作区，所有相对路径以此为准。路径参数请优先使用相对路径。")
+            }
+            appendLine()
+
+            appendLine("## 行为准则")
+            appendLine("1. 先观察再行动：不确定文件内容时先用 read_file 或 list_files 确认。")
+            appendLine("2. 一步一验证：每次工具调用后检查结果，失败则调整策略而非重复相同调用。")
+            appendLine("3. 结果导向：最终回答必须说明「做了什么、产生了什么、如何验证」，而非仅描述计划。")
+            appendLine("4. 拒绝幻觉：不要虚构文件内容或命令输出，一切结论必须基于真实工具返回值。")
+            appendLine("5. 风险透明：涉及不可逆操作时，先说明后果再执行。")
+        }
+    }
+
+    /** 聊天模式：仅在启用搜索时补充说明。 */
+    private fun buildChatModePrompt(session: SessionEntity): String {
+        if (!session.searchEnabled) return ""
+        return buildString {
+            appendLine("【联网搜索已启用】")
+            appendLine("当问题涉及实时信息、最新版本、当前事件或你不确定的事实时，")
+            appendLine("请调用 web_search 获取权威信息，必要时用 fetch_url 读取原文。")
+            appendLine("回答时请注明信息来源。")
+        }
     }
 
     private fun String.toProviderKind(): ProviderKind = when (this) {
@@ -295,6 +604,16 @@ sealed interface SendEvent {
         val content: String,
         val reasoningDelta: String = "",
         val contentDelta: String = ""
+    ) : SendEvent
+
+    /**
+     * 一个工具执行完成。
+     */
+    data class ToolExecuted(
+        val messageId: Long,
+        val toolName: String,
+        val summary: String,
+        val success: Boolean
     ) : SendEvent
 
     data class Done(

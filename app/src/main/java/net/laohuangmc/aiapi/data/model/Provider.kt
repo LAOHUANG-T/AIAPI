@@ -25,14 +25,4 @@ enum class ProviderType(
     }
 }
 
-/**
- * 工作模式下的权限级别。
- */
-enum class WorkModeLevel(
-    @StringRes val displayNameRes: Int,
-    @StringRes val descriptionRes: Int
-) {
-    READ_ONLY(R.string.level_read_only, R.string.level_read_only_desc),
-    ASSISTED(R.string.level_assisted, R.string.level_assisted_desc),
-    AUTONOMOUS(R.string.level_autonomous, R.string.level_autonomous_desc)
-}
+

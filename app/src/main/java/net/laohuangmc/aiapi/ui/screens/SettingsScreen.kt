@@ -38,20 +38,24 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import net.laohuangmc.aiapi.R
 import net.laohuangmc.aiapi.data.db.ProviderEntity
 import net.laohuangmc.aiapi.data.model.ProviderType
@@ -65,14 +69,29 @@ import net.laohuangmc.aiapi.ui.theme.AccentAmber
 import net.laohuangmc.aiapi.ui.theme.AccentCyan
 import net.laohuangmc.aiapi.ui.theme.AccentGreen
 import net.laohuangmc.aiapi.ui.theme.AccentPurple
+import net.laohuangmc.aiapi.ui.components.CapabilitySection
 import net.laohuangmc.aiapi.ui.viewmodel.MainViewModel
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val providers by vm.providers.collectAsState()
+    val searchConfigs by vm.searchConfigs.collectAsState()
     var editing by remember { mutableStateOf<ProviderEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<ProviderEntity?>(null) }
+    var editingSearch by remember {
+        mutableStateOf<net.laohuangmc.aiapi.data.db.SearchConfigEntity?>(null)
+    }
+    var showSearchEditor by remember { mutableStateOf(false) }
+
+    // 能力检测：进入页面时自动探测一次
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val capabilityManager = remember {
+        (context.applicationContext as net.laohuangmc.aiapi.AiApiApp).capabilityManager
+    }
+    val capabilityState by capabilityManager.state.collectAsState()
+    LaunchedEffect(Unit) { capabilityManager.refresh() }
 
     Column(
         Modifier
@@ -160,6 +179,74 @@ fun SettingsScreen(vm: MainViewModel) {
                     )
                 }
 
+                // ------------------------------------------------ 联网搜索
+                item {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            SectionHeader(
+                                title = stringResource(R.string.search_section),
+                                subtitle = stringResource(R.string.search_subtitle),
+                                accentColor = AccentCyan
+                            )
+                        }
+                        TextButton(onClick = {
+                            editingSearch = null
+                            showSearchEditor = true
+                        }) {
+                            Text(
+                                stringResource(R.string.common_add),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+                item {
+                    if (searchConfigs.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.search_provider_none),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            searchConfigs.forEach { config ->
+                                SearchConfigRow(
+                                    config = config,
+                                    onEdit = {
+                                        editingSearch = config
+                                        showSearchEditor = true
+                                    },
+                                    onDelete = { vm.deleteSearchConfig(config.id) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ------------------------------------------------ 能力与权限
+                item {
+                    Spacer(Modifier.height(10.dp))
+                    SectionHeader(
+                        title = stringResource(R.string.capability_section),
+                        subtitle = stringResource(R.string.capability_subtitle),
+                        accentColor = AccentAmber
+                    )
+                }
+                item {
+                    CapabilitySection(
+                        state = capabilityState,
+                        onRefresh = {
+                            scope.launch { capabilityManager.refresh(force = true) }
+                        },
+                        onRequestShizuku = { capabilityManager.requestShizukuPermission() }
+                    )
+                }
+
                 // ------------------------------------------------ 语言设置
                 item {
                     Spacer(Modifier.height(10.dp))
@@ -219,6 +306,17 @@ fun SettingsScreen(vm: MainViewModel) {
             onDismiss = { showEditor = false },
             onSave = { p ->
                 vm.saveProvider(p) { showEditor = false }
+            }
+        )
+    }
+
+    if (showSearchEditor) {
+        net.laohuangmc.aiapi.ui.components.SearchConfigEditor(
+            initial = editingSearch,
+            onDismiss = { showSearchEditor = false },
+            onSave = { config ->
+                vm.saveSearchConfig(config)
+                showSearchEditor = false
             }
         )
     }
@@ -658,5 +756,59 @@ private fun TypeChip(
             },
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )
+    }
+}
+
+/** 搜索配置行。 */
+@Composable
+private fun SearchConfigRow(
+    config: net.laohuangmc.aiapi.data.db.SearchConfigEntity,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant,
+                MaterialTheme.shapes.medium
+            )
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = if (config.provider == "BRAVE") "Brave Search" else "SearXNG",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = config.endpoint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+        IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+            Icon(
+                AppIcons.Edit,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+            Icon(
+                AppIcons.Delete,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(15.dp)
+            )
+        }
     }
 }

@@ -61,11 +61,6 @@
 
     <!-- 工作模式权限级别 -->
     <string name="level_read_only">只读</string>
-    <string name="level_read_only_desc">只允许分析与回答，不产生任何写操作</string>
-    <string name="level_assisted">辅助</string>
-    <string name="level_assisted_desc">允许生成方案与代码，由用户确认后执行</string>
-    <string name="level_autonomous">自动</string>
-    <string name="level_autonomous_desc">允许直接生成结构化任务与执行步骤</string>
     <string name="level_permission">工作权限级别</string>
 
     <!-- 会话抽屉 -->
@@ -221,4 +216,68 @@
     <string name="error_network">网络请求失败</string>
     <string name="new_session_default_title">新会话</string>
     <string name="clipboard_message_label">消息</string>
+
+    <!-- 工作区权限档位 -->
+    <string name="perm_strict">严格限制</string>
+    <string name="perm_strict_desc">仅可读取工作目录内文件，禁止写入与执行命令</string>
+    <string name="perm_strict_warning">只读模式，AI 不会修改任何文件</string>
+    <string name="perm_workspace">工作区修改</string>
+    <string name="perm_workspace_desc">可在工作目录内读写，执行命令需逐次确认</string>
+    <string name="perm_workspace_warning">AI 可修改工作目录内的文件，请提前备份重要数据</string>
+    <string name="perm_full">完全权限</string>
+    <string name="perm_full_desc">不限路径读写，shell 命令自动执行</string>
+    <string name="perm_full_warning">⚠ 此档位允许 AI 读写任意可达路径并直接执行命令，可能对设备造成不可逆影响。部分操作需 Shizuku 或 Root 权限，且 AI 生成内容不保证安全，请自行审阅后再执行。</string>
+
+    <!-- 完全权限二次确认 -->
+    <string name="perm_full_confirm_title">启用完全权限？</string>
+    <string name="perm_full_confirm_message">启用后，AI 将能够：\n• 读写工作目录之外的任意文件\n• 直接执行 shell 命令，无需逐次确认\n\n这可能对设备造成不可逆的影响。部分操作需要 Shizuku 或 Root 权限，未授权时对应能力不可用。\n\nAI 生成的内容不保证安全，请在执行前自行审阅。</string>
+    <string name="perm_full_confirm_check">我已了解上述风险，并自行承担后果</string>
+    <string name="perm_full_confirm_enable">仍然启用</string>
+
+    <!-- 能力与权限 -->
+    <string name="capability_section">能力与权限</string>
+    <string name="capability_subtitle">工作模式所需的系统能力</string>
+    <string name="capability_root">Root</string>
+    <string name="capability_root_available">已授权</string>
+    <string name="capability_root_unavailable">未授权</string>
+    <string name="capability_shizuku">Shizuku</string>
+    <string name="capability_shizuku_available">已连接</string>
+    <string name="capability_shizuku_unavailable">未连接</string>
+    <string name="capability_shizuku_not_installed">未安装 Shizuku</string>
+    <string name="capability_shizuku_request">请求授权</string>
+    <string name="capability_shell_ready">命令执行可用</string>
+    <string name="capability_shell_unavailable">命令执行不可用，需 Root 或 Shizuku</string>
+    <string name="capability_refresh">重新检测</string>
+
+    <!-- 工作目录 -->
+    <string name="workspace_section">工作目录</string>
+    <string name="workspace_subtitle">AI 可访问的文件范围</string>
+    <string name="workspace_not_set">未设置工作目录</string>
+    <string name="workspace_choose">选择目录</string>
+    <string name="workspace_change">更换</string>
+    <string name="workspace_clear">清除</string>
+    <string name="workspace_no_permission">目录授权已失效，请重新选择</string>
+
+    <!-- 联网搜索 -->
+    <string name="search_section">联网搜索</string>
+    <string name="search_subtitle">为对话与工作模式接入实时信息</string>
+    <string name="search_enabled">启用联网搜索</string>
+    <string name="search_provider">搜索引擎</string>
+    <string name="search_provider_none">未配置</string>
+    <string name="search_provider_brave">Brave Search</string>
+    <string name="search_provider_searxng">SearXNG</string>
+    <string name="search_endpoint">端点地址</string>
+    <string name="search_api_key">API Key</string>
+    <string name="search_saved">搜索配置已保存</string>
+    <string name="search_need_endpoint">请填写端点地址</string>
+    <string name="search_need_key">请填写 API Key</string>
+
+    <!-- 附件 -->
+    <string name="attachment_add">添加附件</string>
+    <string name="attachment_section">附件</string>
+    <string name="attachment_unsupported">不支持的文件类型：%1$s</string>
+    <string name="attachment_too_large">文件过大，上限 10MB</string>
+    <string name="attachment_parsing">解析中…</string>
+    <string name="attachment_failed">解析失败：%1$s</string>
+    <string name="attachment_hint">支持：%1$s</string>
 </resources>

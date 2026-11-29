@@ -27,8 +27,8 @@ android {
         applicationId = "net.laohuangmc.aiapi"
         minSdk = 24
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.2"
+        versionCode = 7
+        versionName = "2.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -108,6 +108,14 @@ dependencies {
     implementation(libs.okhttp.sse)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+
+    // 工作区（SAF 文件读写）
+    implementation(libs.androidx.documentfile)
+    // 网页正文提取（HTML 附件 + FetchUrl 工具共用）
+    implementation(libs.jsoup)
+    // Shizuku shell 能力
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

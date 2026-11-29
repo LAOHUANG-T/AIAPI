@@ -77,12 +77,14 @@ import net.laohuangmc.aiapi.data.db.MessageEntity
 import net.laohuangmc.aiapi.data.db.ProviderEntity
 import net.laohuangmc.aiapi.data.db.SessionEntity
 import net.laohuangmc.aiapi.data.model.ChatMode
-import net.laohuangmc.aiapi.data.model.WorkModeLevel
 import net.laohuangmc.aiapi.ui.components.Badge
 import net.laohuangmc.aiapi.ui.components.EmptyState
 import net.laohuangmc.aiapi.ui.components.HairLine
 import net.laohuangmc.aiapi.ui.components.MarkdownText
 import net.laohuangmc.aiapi.ui.components.ReasoningBlock
+import net.laohuangmc.aiapi.ui.components.ToolCallCard
+import net.laohuangmc.aiapi.ui.components.ToolRunningBar
+import net.laohuangmc.aiapi.ui.components.WorkspaceStatusBar
 import net.laohuangmc.aiapi.ui.icons.AppIcons
 import net.laohuangmc.aiapi.ui.theme.windowLayout
 import net.laohuangmc.aiapi.ui.viewmodel.MainViewModel
@@ -98,6 +100,7 @@ fun ChatScreen(vm: MainViewModel) {
     val messages by vm.currentMessages.collectAsState()
     val streamingText by vm.streamingText.collectAsState()
     val streamingReasoning by vm.streamingReasoning.collectAsState()
+    val activeToolStatus by vm.activeToolStatus.collectAsState()
     val isStreaming by vm.isStreaming.collectAsState()
 
     var drawerOpen by remember { mutableStateOf(false) }
@@ -106,6 +109,27 @@ fun ChatScreen(vm: MainViewModel) {
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    // 附件
+    val attachmentProcessor = remember {
+        (context.applicationContext as net.laohuangmc.aiapi.AiApiApp).attachmentProcessor
+    }
+    var attachments by remember {
+        mutableStateOf<List<net.laohuangmc.aiapi.attachment.ProcessedAttachment>>(emptyList())
+    }
+    val pickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val processed = attachmentProcessor.process(uri)
+                attachments = attachments + processed
+                if (!processed.isSuccess) {
+                    vm.showNotice("${processed.name}: ${processed.error}")
+                }
+            }
+        }
+    }
 
     ModalNavigationDrawer(
         drawerState = androidx.compose.material3.rememberDrawerState(
@@ -200,11 +224,30 @@ fun ChatScreen(vm: MainViewModel) {
                     )
                 }
             } else {
+                // 工作模式状态条：工作目录 + 权限档位
+                if (currentSession?.mode == ChatMode.WORK.name) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val wsm = remember {
+                        (ctx.applicationContext as net.laohuangmc.aiapi.AiApiApp)
+                            .workspaceManager
+                    }
+                    WorkspaceStatusBar(
+                        workspaceName = remember(currentSession?.workspaceUri) {
+                            wsm.displayName(currentSession?.workspaceUri)
+                        },
+                        permissionLevel = net.laohuangmc.aiapi.workspace.PermissionLevel.fromName(
+                            currentSession?.permissionLevel ?: "STRICT"
+                        ),
+                        searchEnabled = currentSession?.searchEnabled == true
+                    )
+                }
+
                 MessageList(
                     messages = messages,
                     streamingText = streamingText,
                     streamingReasoning = streamingReasoning,
                     isStreaming = isStreaming,
+                    activeToolStatus = activeToolStatus,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -218,8 +261,27 @@ fun ChatScreen(vm: MainViewModel) {
                 Composer(
                     enabled = !isStreaming,
                     isStreaming = isStreaming,
-                    onSend = vm::send,
-                    onStop = vm::stopStreaming
+                    attachments = attachments,
+                    onSend = { text ->
+                        // 把附件内容拼入本次输入
+                        val attachedBlock = attachments
+                            .filter { it.isSuccess }
+                            .joinToString("\n\n") { it.toContextBlock() }
+                        val payload = if (attachedBlock.isBlank()) {
+                            text
+                        } else {
+                            "$attachedBlock\n\n$text"
+                        }
+                        vm.send(payload)
+                        attachments = emptyList()
+                    },
+                    onStop = vm::stopStreaming,
+                    onPickAttachment = {
+                        pickerLauncher.launch(net.laohuangmc.aiapi.attachment.AllowedTypes.MIME_FILTERS)
+                    },
+                    onRemoveAttachment = { index ->
+                        attachments = attachments.filterIndexed { i, _ -> i != index }
+                    }
                 )
             }
         }
@@ -231,8 +293,15 @@ fun ChatScreen(vm: MainViewModel) {
         NewSessionDialog(
             providers = providers,
             onDismiss = { showNewSession = false },
-            onCreate = { provider, mode, prompt, level ->
-                vm.createSession(provider, mode, prompt, level)
+            onCreate = { provider, mode, prompt, level, workspaceUri, searchEnabled ->
+                vm.createSession(
+                    provider = provider,
+                    mode = mode,
+                    systemPrompt = prompt,
+                    permissionLevel = level,
+                    workspaceUri = workspaceUri,
+                    searchEnabled = searchEnabled
+                )
                 showNewSession = false
             }
         )
@@ -245,7 +314,12 @@ fun ChatScreen(vm: MainViewModel) {
             onDismiss = { showSessionMenu = false },
             onSave = { prompt, mode, level, providerId, model ->
                 vm.updateSessionSettings(
-                    currentSession!!, prompt, mode, level, providerId, model
+                    session = currentSession!!,
+                    systemPrompt = prompt,
+                    mode = mode,
+                    permissionLevel = level,
+                    providerId = providerId,
+                    model = model
                 )
                 showSessionMenu = false
             }
@@ -389,6 +463,7 @@ private fun MessageList(
     streamingText: String,
     streamingReasoning: String,
     isStreaming: Boolean,
+    activeToolStatus: String? = null,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -445,6 +520,12 @@ private fun MessageList(
         } else if (isStreaming) {
             item(key = "thinking") {
                 ThinkingIndicator()
+            }
+        }
+        // 工具执行实时提示
+        if (isStreaming && activeToolStatus != null) {
+            item(key = "tool_running") {
+                ToolRunningBar(status = activeToolStatus)
             }
         }
     }
@@ -506,6 +587,14 @@ private fun MessageBubble(message: MessageEntity) {
                 } else {
                     if (message.reasoning.isNotBlank()) {
                         ReasoningBlock(text = message.reasoning)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    // 工具调用记录（可折叠）
+                    val toolRecords = remember(message.toolCalls) {
+                        parseToolRecords(message.toolCalls)
+                    }
+                    if (toolRecords.isNotEmpty()) {
+                        ToolCallCard(records = toolRecords)
                         Spacer(Modifier.height(8.dp))
                     }
                     MarkdownText(
@@ -689,8 +778,11 @@ private fun Avatar(
 private fun Composer(
     enabled: Boolean,
     isStreaming: Boolean,
+    attachments: List<net.laohuangmc.aiapi.attachment.ProcessedAttachment> = emptyList(),
     onSend: (String) -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onPickAttachment: () -> Unit = {},
+    onRemoveAttachment: (Int) -> Unit = {}
 ) {
     var input by rememberSaveable { mutableStateOf("") }
 
@@ -702,12 +794,73 @@ private fun Composer(
             .imePadding()
     ) {
         HairLine()
+
+        // 已选附件预览条
+        if (attachments.isNotEmpty()) {
+            androidx.compose.foundation.lazy.LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(attachments.size) { index ->
+                    val att = attachments[index]
+                    Row(
+                        modifier = Modifier
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                RoundedCornerShape(7.dp)
+                            )
+                            .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = att.name,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        IconButton(
+                            onClick = { onRemoveAttachment(index) },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Bottom
         ) {
+            // 附件按钮
+            Surface(
+                onClick = onPickAttachment,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = AppIcons.Add,
+                        contentDescription = stringResource(R.string.attachment_add),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
@@ -957,4 +1110,20 @@ private fun SessionRow(
             }
         }
     }
+}
+
+/**
+ * 解析持久化的工具调用 JSON。
+ * 解析失败时返回空列表，不影响消息正文的渲染。
+ */
+private fun parseToolRecords(raw: String): List<net.laohuangmc.aiapi.agent.ToolCallRecord> {
+    if (raw.isBlank() || raw == "[]") return emptyList()
+    return runCatching {
+        net.laohuangmc.aiapi.network.json.decodeFromString(
+            kotlinx.serialization.builtins.ListSerializer(
+                net.laohuangmc.aiapi.agent.ToolCallRecord.serializer()
+            ),
+            raw
+        )
+    }.getOrDefault(emptyList())
 }

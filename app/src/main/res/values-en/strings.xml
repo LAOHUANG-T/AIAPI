@@ -60,12 +60,6 @@
     <string name="mode_work_short">Task-driven</string>
 
     <!-- Work mode levels -->
-    <string name="level_read_only">Read-only</string>
-    <string name="level_read_only_desc">Analysis and answers only, no write actions</string>
-    <string name="level_assisted">Assisted</string>
-    <string name="level_assisted_desc">Generate plans and code, executed after your confirmation</string>
-    <string name="level_autonomous">Autonomous</string>
-    <string name="level_autonomous_desc">Directly produce structured tasks and execution steps</string>
     <string name="level_permission">Work permission level</string>
 
     <!-- Session drawer -->
@@ -221,4 +215,68 @@
     <string name="error_network">Network request failed</string>
     <string name="new_session_default_title">New chat</string>
     <string name="clipboard_message_label">Message</string>
+
+    <!-- Work permission levels -->
+    <string name="perm_strict">Strict</string>
+    <string name="perm_strict_desc">Read files inside the workspace only; no writing or command execution</string>
+    <string name="perm_strict_warning">Read-only: the AI will not modify any file</string>
+    <string name="perm_workspace">Workspace write</string>
+    <string name="perm_workspace_desc">Read and write inside the workspace; command execution requires confirmation</string>
+    <string name="perm_workspace_warning">The AI may modify files inside the workspace. Back up important data first.</string>
+    <string name="perm_full">Full access</string>
+    <string name="perm_full_desc">Unrestricted file access; shell commands run automatically</string>
+    <string name="perm_full_warning">⚠ This level lets the AI read and write any reachable path and execute commands directly, which may cause irreversible damage to your device. Some operations require Shizuku or Root. AI-generated content is not guaranteed safe—review it before execution.</string>
+
+    <!-- Full access confirmation -->
+    <string name="perm_full_confirm_title">Enable full access?</string>
+    <string name="perm_full_confirm_message">Once enabled, the AI will be able to:\n• Read and write any file outside the workspace\n• Execute shell commands directly without confirmation\n\nThis may cause irreversible damage to your device. Some operations require Shizuku or Root and are unavailable without it.\n\nAI-generated content is not guaranteed safe—review it before execution.</string>
+    <string name="perm_full_confirm_check">I understand these risks and accept them</string>
+    <string name="perm_full_confirm_enable">Enable anyway</string>
+
+    <!-- Capabilities -->
+    <string name="capability_section">Capabilities &amp; permissions</string>
+    <string name="capability_subtitle">System capabilities needed by work mode</string>
+    <string name="capability_root">Root</string>
+    <string name="capability_root_available">Granted</string>
+    <string name="capability_root_unavailable">Not granted</string>
+    <string name="capability_shizuku">Shizuku</string>
+    <string name="capability_shizuku_available">Connected</string>
+    <string name="capability_shizuku_unavailable">Not connected</string>
+    <string name="capability_shizuku_not_installed">Shizuku not installed</string>
+    <string name="capability_shizuku_request">Request access</string>
+    <string name="capability_shell_ready">Command execution available</string>
+    <string name="capability_shell_unavailable">Command execution unavailable—requires Root or Shizuku</string>
+    <string name="capability_refresh">Re-check</string>
+
+    <!-- Workspace -->
+    <string name="workspace_section">Workspace</string>
+    <string name="workspace_subtitle">File scope the AI can access</string>
+    <string name="workspace_not_set">No workspace folder selected</string>
+    <string name="workspace_choose">Choose folder</string>
+    <string name="workspace_change">Change</string>
+    <string name="workspace_clear">Clear</string>
+    <string name="workspace_no_permission">Folder access expired. Please select it again.</string>
+
+    <!-- Web search -->
+    <string name="search_section">Web search</string>
+    <string name="search_subtitle">Bring real-time information into chat and work mode</string>
+    <string name="search_enabled">Enable web search</string>
+    <string name="search_provider">Search engine</string>
+    <string name="search_provider_none">Not configured</string>
+    <string name="search_provider_brave">Brave Search</string>
+    <string name="search_provider_searxng">SearXNG</string>
+    <string name="search_endpoint">Endpoint URL</string>
+    <string name="search_api_key">API Key</string>
+    <string name="search_saved">Search configuration saved</string>
+    <string name="search_need_endpoint">Please enter an endpoint URL</string>
+    <string name="search_need_key">Please enter an API key</string>
+
+    <!-- Attachments -->
+    <string name="attachment_add">Add attachment</string>
+    <string name="attachment_section">Attachments</string>
+    <string name="attachment_unsupported">Unsupported file type: %1$s</string>
+    <string name="attachment_too_large">File too large. Limit is 10MB.</string>
+    <string name="attachment_parsing">Parsing…</string>
+    <string name="attachment_failed">Parse failed: %1$s</string>
+    <string name="attachment_hint">Supported: %1$s</string>
 </resources>

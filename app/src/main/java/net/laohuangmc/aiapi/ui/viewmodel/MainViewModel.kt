@@ -55,6 +55,22 @@ class MainViewModel(
         repo.observeProviders()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** 联网搜索配置 */
+    val searchConfigs: StateFlow<List<net.laohuangmc.aiapi.data.db.SearchConfigEntity>> =
+        repo.observeSearchConfigs()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun saveSearchConfig(config: net.laohuangmc.aiapi.data.db.SearchConfigEntity) {
+        viewModelScope.launch {
+            repo.saveSearchConfig(config)
+            _notice.value = localizedString(R.string.search_saved)
+        }
+    }
+
+    fun deleteSearchConfig(id: Long) {
+        viewModelScope.launch { repo.deleteSearchConfig(id) }
+    }
+
     /**
      * 日志列表。只在「日志」页真正显示时才发起查询，
      * 避免应用启动时为一张可能用不到的表格做全表扫描。
@@ -73,6 +89,10 @@ class MainViewModel(
     /** 流式输出中的正文（累积文本，未落库）。 */
     private val _streamingText = MutableStateFlow("")
     val streamingText: StateFlow<String> = _streamingText.asStateFlow()
+
+    /** 当前正在执行的工具（用于 UI 实时提示），无工具时为空 */
+    private val _activeToolStatus = MutableStateFlow<String?>(null)
+    val activeToolStatus: StateFlow<String?> = _activeToolStatus.asStateFlow()
 
     private val _isStreaming = MutableStateFlow(false)
     val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
@@ -124,7 +144,9 @@ class MainViewModel(
         provider: ProviderEntity,
         mode: ChatMode,
         systemPrompt: String,
-        workModeLevel: String
+        permissionLevel: String = "STRICT",
+        workspaceUri: String? = null,
+        searchEnabled: Boolean = false
     ) {
         viewModelScope.launch {
             val id = repo.createSession(
@@ -132,7 +154,9 @@ class MainViewModel(
                 mode = mode,
                 systemPrompt = systemPrompt,
                 title = "新会话",
-                workModeLevel = workModeLevel
+                permissionLevel = permissionLevel,
+                workspaceUri = workspaceUri,
+                searchEnabled = searchEnabled
             )
             _currentSessionId.value = id
         }
@@ -174,16 +198,20 @@ class MainViewModel(
         session: SessionEntity,
         systemPrompt: String,
         mode: ChatMode,
-        workModeLevel: String,
-        providerId: Long,
-        model: String
+        permissionLevel: String = session.permissionLevel,
+        workspaceUri: String? = session.workspaceUri,
+        searchEnabled: Boolean = session.searchEnabled,
+        providerId: Long = session.providerId,
+        model: String = session.model
     ) {
         viewModelScope.launch {
             repo.updateSession(
                 session.copy(
                     systemPrompt = systemPrompt,
                     mode = mode.name,
-                    workModeLevel = workModeLevel,
+                    permissionLevel = permissionLevel,
+                    workspaceUri = workspaceUri,
+                    searchEnabled = searchEnabled,
                     providerId = providerId,
                     model = model,
                     updatedAt = System.currentTimeMillis()
@@ -211,14 +239,23 @@ class MainViewModel(
                             _streamingReasoning.value = event.reasoning
                             _streamingText.value = event.content
                         }
+                        is SendEvent.ToolExecuted -> {
+                            _activeToolStatus.value = buildString {
+                                append(event.toolName)
+                                append(": ")
+                                append(event.summary)
+                            }
+                        }
                         is SendEvent.Done -> {
                             _streamingReasoning.value = ""
                             _streamingText.value = ""
+                            _activeToolStatus.value = null
                         }
                         is SendEvent.Failed -> {
                             _errorMessage.value = event.message
                             _streamingReasoning.value = ""
                             _streamingText.value = ""
+                            _activeToolStatus.value = null
                         }
                     }
                 }
@@ -264,9 +301,14 @@ class MainViewModel(
                                 _streamingReasoning.value = event.reasoning
                                 _streamingText.value = event.content
                             }
+                            is SendEvent.ToolExecuted -> {
+                                _activeToolStatus.value =
+                                    "${event.toolName}: ${event.summary}"
+                            }
                             is SendEvent.Done -> {
                                 _streamingReasoning.value = ""
                                 _streamingText.value = ""
+                                _activeToolStatus.value = null
                             }
                             is SendEvent.Failed -> {
                                 _errorMessage.value = event.message

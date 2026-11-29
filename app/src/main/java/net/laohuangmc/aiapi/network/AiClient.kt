@@ -45,6 +45,8 @@ class AiClient(
             }
 
             override fun onClosed(eventSource: EventSource) {
+                // 先把解析器内部聚合的完整工具调用吐出
+                spec.parser.finish().forEach { trySend(it) }
                 trySend(StreamEvent.Completed)
                 close()
             }
@@ -91,6 +93,11 @@ class AiClient(
             if (req.stream) {
                 put("stream_options", buildJsonObject { put("include_usage", true) })
             }
+            req.toolsJson?.let { tools ->
+                runCatching {
+                    json.parseToJsonElement(tools)
+                }.getOrNull()?.let { put("tools", it) }
+            }
         }
         return RequestSpec(
             url = "${req.baseUrl.trimEnd('/')}/chat/completions",
@@ -112,7 +119,12 @@ class AiClient(
             if (req.systemPrompt.isNotBlank()) {
                 put("system", req.systemPrompt)
             }
-            put("messages", messagesToJson(req.messages.filter { it.role != "system" }))
+            put("messages", anthropicMessagesToJson(req.messages.filter { it.role != "system" }))
+            req.toolsJson?.let { tools ->
+                runCatching {
+                    json.parseToJsonElement(tools)
+                }.getOrNull()?.let { put("tools", it) }
+            }
         }
         return RequestSpec(
             url = "${req.baseUrl.trimEnd('/')}/messages",

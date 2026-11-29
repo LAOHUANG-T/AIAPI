@@ -54,7 +54,9 @@ class AppDatabase private constructor(context: Context) :
                 model TEXT NOT NULL,
                 mode TEXT NOT NULL,
                 systemPrompt TEXT NOT NULL,
-                workModeLevel TEXT NOT NULL DEFAULT 'ASSISTED',
+                permissionLevel TEXT NOT NULL DEFAULT 'STRICT',
+                workspaceUri TEXT,
+                searchEnabled INTEGER NOT NULL DEFAULT 0,
                 pinned INTEGER NOT NULL DEFAULT 0,
                 createdAt INTEGER NOT NULL,
                 updatedAt INTEGER NOT NULL
@@ -69,6 +71,8 @@ class AppDatabase private constructor(context: Context) :
                 role TEXT NOT NULL,
                 content TEXT NOT NULL,
                 reasoning TEXT NOT NULL DEFAULT '',
+                toolCalls TEXT NOT NULL DEFAULT '[]',
+                attachments TEXT NOT NULL DEFAULT '[]',
                 createdAt INTEGER NOT NULL,
                 promptTokens INTEGER NOT NULL DEFAULT 0,
                 completionTokens INTEGER NOT NULL DEFAULT 0,
@@ -111,6 +115,19 @@ class AppDatabase private constructor(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE search_configs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                endpoint TEXT NOT NULL,
+                apiKey TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                createdAt INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -118,6 +135,42 @@ class AppDatabase private constructor(context: Context) :
         if (oldVersion < 2) {
             // v2：消息表新增 reasoning 字段，用于分离存储思考过程。
             db.execSQL("ALTER TABLE messages ADD COLUMN reasoning TEXT NOT NULL DEFAULT ''")
+        }
+        if (oldVersion < 3) {
+            // v3：工作模式重构。
+            // - 会话表：旧的三档 workModeLevel 改为 permissionLevel，并新增工作目录与搜索开关
+            db.execSQL(
+                "ALTER TABLE sessions ADD COLUMN permissionLevel TEXT NOT NULL DEFAULT 'STRICT'"
+            )
+            db.execSQL("ALTER TABLE sessions ADD COLUMN workspaceUri TEXT")
+            db.execSQL("ALTER TABLE sessions ADD COLUMN searchEnabled INTEGER NOT NULL DEFAULT 0")
+            // 旧字段的语义映射：READ_ONLY→STRICT，ASSISTED→WORKSPACE_WRITE，AUTONOMOUS→FULL
+            runCatching {
+                db.execSQL(
+                    "UPDATE sessions SET permissionLevel = " +
+                        "CASE workModeLevel " +
+                        "WHEN 'READ_ONLY' THEN 'STRICT' " +
+                        "WHEN 'AUTONOMOUS' THEN 'FULL' " +
+                        "ELSE 'WORKSPACE_WRITE' END"
+                )
+            }
+            // - 消息表：新增工具调用与附件记录
+            db.execSQL("ALTER TABLE messages ADD COLUMN toolCalls TEXT NOT NULL DEFAULT '[]'")
+            db.execSQL("ALTER TABLE messages ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]'")
+            // - 新增搜索配置表
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS search_configs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    endpoint TEXT NOT NULL,
+                    apiKey TEXT NOT NULL DEFAULT '',
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    createdAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
         }
     }
 
@@ -203,7 +256,9 @@ class AppDatabase private constructor(context: Context) :
             put("model", session.model)
             put("mode", session.mode)
             put("systemPrompt", session.systemPrompt)
-            put("workModeLevel", session.workModeLevel)
+            put("permissionLevel", session.permissionLevel)
+            put("workspaceUri", session.workspaceUri)
+            put("searchEnabled", if (session.searchEnabled) 1 else 0)
             put("pinned", if (session.pinned) 1 else 0)
             put("createdAt", session.createdAt)
             put("updatedAt", session.updatedAt)
@@ -220,7 +275,9 @@ class AppDatabase private constructor(context: Context) :
             put("model", session.model)
             put("mode", session.mode)
             put("systemPrompt", session.systemPrompt)
-            put("workModeLevel", session.workModeLevel)
+            put("permissionLevel", session.permissionLevel)
+            put("workspaceUri", session.workspaceUri)
+            put("searchEnabled", if (session.searchEnabled) 1 else 0)
             put("pinned", if (session.pinned) 1 else 0)
             put("updatedAt", session.updatedAt)
         }
@@ -287,8 +344,11 @@ class AppDatabase private constructor(context: Context) :
                         model = c.getString(c.getColumnIndexOrThrow("model")),
                         mode = c.getString(c.getColumnIndexOrThrow("mode")),
                         systemPrompt = c.getString(c.getColumnIndexOrThrow("systemPrompt")),
-                        workModeLevel = c.getString(c.getColumnIndexOrThrow("workModeLevel")),
-                        pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) == 1,
+                    permissionLevel = c.getString(c.getColumnIndexOrThrow("permissionLevel"))
+                        ?: "STRICT",
+                    workspaceUri = c.getString(c.getColumnIndexOrThrow("workspaceUri")),
+                    searchEnabled = c.getInt(c.getColumnIndexOrThrow("searchEnabled")) == 1,
+                    pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) == 1,
                         createdAt = c.getLong(c.getColumnIndexOrThrow("createdAt")),
                         updatedAt = c.getLong(c.getColumnIndexOrThrow("updatedAt"))
                     )
@@ -310,6 +370,8 @@ class AppDatabase private constructor(context: Context) :
             put("role", message.role)
             put("content", message.content)
             put("reasoning", message.reasoning)
+            put("toolCalls", message.toolCalls)
+            put("attachments", message.attachments)
             put("createdAt", message.createdAt)
             put("promptTokens", message.promptTokens)
             put("completionTokens", message.completionTokens)
@@ -325,6 +387,8 @@ class AppDatabase private constructor(context: Context) :
         val values = ContentValues().apply {
             put("content", message.content)
             put("reasoning", message.reasoning)
+            put("toolCalls", message.toolCalls)
+            put("attachments", message.attachments)
             put("promptTokens", message.promptTokens)
             put("completionTokens", message.completionTokens)
             put("latencyMs", message.latencyMs)
@@ -352,6 +416,8 @@ class AppDatabase private constructor(context: Context) :
                     role = c.getString(c.getColumnIndexOrThrow("role")),
                     content = c.getString(c.getColumnIndexOrThrow("content")),
                     reasoning = c.getString(c.getColumnIndexOrThrow("reasoning")) ?: "",
+                    toolCalls = c.getString(c.getColumnIndexOrThrow("toolCalls")) ?: "[]",
+                    attachments = c.getString(c.getColumnIndexOrThrow("attachments")) ?: "[]",
                     createdAt = c.getLong(c.getColumnIndexOrThrow("createdAt")),
                     promptTokens = c.getInt(c.getColumnIndexOrThrow("promptTokens")),
                     completionTokens = c.getInt(c.getColumnIndexOrThrow("completionTokens")),
@@ -396,6 +462,62 @@ class AppDatabase private constructor(context: Context) :
     suspend fun clearLogs() = io {
         writableDatabase.delete("logs", null, null)
         notifyChanged()
+    }
+
+    // ------------------------------------------------------------ SearchConfigs
+
+    fun observeSearchConfigs(): Flow<List<SearchConfigEntity>> =
+        observing { querySearchConfigs() }
+
+    suspend fun getSearchConfigs(): List<SearchConfigEntity> = io { querySearchConfigs() }
+
+    suspend fun getEnabledSearchConfig(): SearchConfigEntity? =
+        io { querySearchConfigs().firstOrNull { it.enabled } }
+
+    suspend fun upsertSearchConfig(config: SearchConfigEntity): Long = io {
+        val values = ContentValues().apply {
+            put("name", config.name)
+            put("provider", config.provider)
+            put("endpoint", config.endpoint)
+            put("apiKey", config.apiKey)
+            put("enabled", if (config.enabled) 1 else 0)
+            put("createdAt", config.createdAt)
+        }
+        val id = if (config.id == 0L) {
+            writableDatabase.insert("search_configs", null, values)
+        } else {
+            writableDatabase.update(
+                "search_configs", values, "id = ?", arrayOf(config.id.toString())
+            )
+            config.id
+        }
+        notifyChanged()
+        id
+    }
+
+    suspend fun deleteSearchConfig(id: Long) = io {
+        writableDatabase.delete("search_configs", "id = ?", arrayOf(id.toString()))
+        notifyChanged()
+    }
+
+    private fun querySearchConfigs(): List<SearchConfigEntity> {
+        val list = mutableListOf<SearchConfigEntity>()
+        readableDatabase
+            .query("search_configs", null, null, null, null, null, "createdAt ASC")
+            .use { c ->
+                while (c.moveToNext()) {
+                    list += SearchConfigEntity(
+                        id = c.getLong(c.getColumnIndexOrThrow("id")),
+                        name = c.getString(c.getColumnIndexOrThrow("name")),
+                        provider = c.getString(c.getColumnIndexOrThrow("provider")),
+                        endpoint = c.getString(c.getColumnIndexOrThrow("endpoint")),
+                        apiKey = c.getString(c.getColumnIndexOrThrow("apiKey")) ?: "",
+                        enabled = c.getInt(c.getColumnIndexOrThrow("enabled")) == 1,
+                        createdAt = c.getLong(c.getColumnIndexOrThrow("createdAt"))
+                    )
+                }
+            }
+        return list
     }
 
     private fun queryLogs(sessionId: Long?): List<LogEntity> {
@@ -497,7 +619,7 @@ class AppDatabase private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "aiapi.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
