@@ -7,10 +7,12 @@
 [![minSdk](https://img.shields.io/badge/minSdk-24-blue)](#)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](#)
-[![Version](https://img.shields.io/badge/version-1.2-success)](#)
+[![Version](https://img.shields.io/badge/version-2.0-success)](#)
 [![Android CI](https://github.com/LAOHUANG-T/AIAPI/actions/workflows/android.yml/badge.svg)](https://github.com/LAOHUANG-T/AIAPI/actions/workflows/android.yml)
 
 An **Android multi-vendor AI workbench** built for professional use. It speaks to OpenAI, Anthropic, and any OpenAI-compatible endpoint (DeepSeek, Moonshot, local Ollama, …), with streaming conversations, chat/work dual modes, system prompts, full call logging, and exportable Markdown analytics reports.
+
+Since 2.0, work mode is no longer just a prompt: it is an **Agent** that can read and write files, run shell commands, and search the web — bounded by a SAF-granted workspace and three explicit permission tiers.
 
 Everything stays on-device: no cloud sync, no intermediate proxy.
 
@@ -19,6 +21,7 @@ Everything stays on-device: no cloud sync, no intermediate proxy.
 ## Contents
 
 - [Features](#features)
+  - [Work mode Agent (v2.0)](#0-work-mode-rebuilt-in-v20)
 - [Performance](#performance)
 - [Architecture](#architecture)
 - [Getting Started](#getting-started)
@@ -31,6 +34,39 @@ Everything stays on-device: no cloud sync, no intermediate proxy.
 ---
 
 ## Features
+
+### 0. Work mode (rebuilt in v2.0)
+
+Work mode is no longer "a long prompt" — it is an **Agent** that can actually read and write files, run commands, and search the web:
+
+| Capability | How | Requirement |
+|---|---|---|
+| Read / write / create / delete files | SAF (Storage Access Framework) on a real directory | None |
+| Run shell commands | Root (`su`) | Root |
+| Web search / page fetch | Brave Search / SearXNG + Jsoup | Your own API key |
+
+#### Three permission tiers (user-selected, enforced)
+
+| Tier | Read | Write | Run commands |
+|---|---|---|---|
+| **Strict** | ✅ workspace only | ❌ denied | ❌ denied |
+| **Workspace edit** | ✅ workspace only | ✅ workspace only | ⚠️ confirm each time |
+| **Full access** | ✅ any path | ✅ any path | ✅ automatic |
+
+> ⚠️ The **Full access** tier shows a persistent amber warning in the UI, and switching to it requires ticking "I understand the risk".
+> The model can then read or write any reachable path and run commands directly, which may be irreversible. Use with care.
+
+#### Agent loop
+
+Request → model returns `tool_calls` → permission check → (user confirmation when required) → execute → send results back → request again → … → final answer (up to 8 rounds).
+
+Every tool call appears under the message as a collapsible card showing tool name, arguments, duration, and output.
+
+#### About Shizuku
+
+After auditing the public API of `dev.rikka.shizuku:api:13.1.5`: `newProcess` is gone, `ShizukuShell` does not exist, and `SystemServiceHelper` only exposes Binder system services. The only way to execute code under Shizuku 13 is a custom AIDL UserService via `bindUserService()`.
+
+**So in this version Shizuku is status display and permission guidance only; command execution goes through Root exclusively.** The UI says so plainly instead of implying otherwise. File access never depends on Shizuku.
 
 ### 1. Multi-vendor API integration
 
@@ -139,12 +175,34 @@ Main levers:
 app/src/main/java/net/laohuangmc/aiapi/
 ├── AiApiApp.kt                 App-level dependency container
 ├── MainActivity.kt             Entry point (edge-to-edge)
+├── agent/                      Agent runtime (v2.0)
+│   ├── AgentLoop.kt            request → tool_calls → execute → feed back → repeat (max 8 rounds)
+│   ├── ToolRegistry.kt         Tool registry and JSON schemas
+│   ├── ToolExecutor.kt         Permission check + dispatch
+│   ├── ToolModels.kt           Tool call / result models
+│   ├── OpenAiToolProtocol.kt   OpenAI function-calling protocol
+│   ├── AnthropicToolProtocol.kt Anthropic tool_use protocol
+│   └── tools/                  FileTools / CommandTools / SearchTools
+├── attachment/
+│   ├── AllowedTypes.kt         Allowed extensions and MIME filters
+│   └── AttachmentProcessor.kt  Text / docx / pptx / image parsing
+├── capability/
+│   ├── CapabilityManager.kt    Root / Shizuku detection and command routing
+│   ├── RootShell.kt            su execution with timeout and output cap
+│   ├── ShizukuShell.kt         Shizuku status and permission (no command execution)
+│   └── ShellResult.kt
+├── workspace/
+│   ├── WorkspaceManager.kt     SAF workspace grant and path validation
+│   ├── WorkspaceFile.kt
+│   └── PermissionLevel.kt      The three permission tiers
+├── search/
+│   └── SearchService.kt        Brave / SearXNG search + article extraction
 ├── data/
 │   ├── ChatRepository.kt       Context assembly, streaming persistence, log writing
 │   ├── ReportGenerator.kt      Markdown report generation
 │   ├── model/                  Enums: ProviderType / ChatMode / WorkModeLevel
 │   └── db/
-│       ├── Entities.kt         Models for five tables
+│       ├── Entities.kt         Data models
 │       ├── AppDatabase.kt      SQLiteOpenHelper layer (Flow-driven refresh)
 │       └── DefaultTemplates.kt Built-in prompt templates
 ├── i18n/
@@ -152,12 +210,12 @@ app/src/main/java/net/laohuangmc/aiapi/
 ├── network/
 │   ├── AiModels.kt             AiRequest / StreamEvent / AiApiException
 │   ├── AiClient.kt             OkHttp + SSE, request building for both vendors
-│   ├── StreamParsers.kt        Per-vendor SSE event parsers
+│   ├── StreamParsers.kt        Per-vendor SSE event parsers (incl. tool_calls)
 │   └── JsonUtils.kt            kotlinx.serialization helpers
 └── ui/
     ├── AppRoot.kt              Three-tab shell
     ├── theme/                  Color / Theme / Type
-    ├── components/             Shared components + Markdown renderer
+    ├── components/             Shared components + MarkdownText / ToolCallCard
     ├── viewmodel/MainViewModel.kt   StateFlow state management
     └── screens/                ChatScreen / LogsScreen / SettingsScreen + dialogs
 ```
@@ -171,6 +229,9 @@ app/src/main/java/net/laohuangmc/aiapi/
 | Persistence | **Hand-written SQLiteOpenHelper** | AGP 9.5.2's bundled Kotlin support does not work with KSP, so Room's annotation processor cannot run. Hand-written SQLite has zero plugin dependencies and builds reliably; an internal `revision` counter drives Flow refresh to keep the declarative feel |
 | Networking | OkHttp + okhttp-sse | Full control over streaming parse, cancellation, timeouts, and errors; lighter than the official SDKs |
 | Serialization | kotlinx.serialization | Compile-time codegen, no reflection |
+| File access | SAF + DocumentFile | The directory you pick is the permission boundary; no `MANAGE_EXTERNAL_STORAGE` |
+| Command execution | `su` (Root) | Shizuku 13 exposes no public shell API, so commands go through Root only rather than promising something that cannot work |
+| HTML parsing | Jsoup | Extracts article text and strips navigation noise for search and URL tools |
 
 ---
 
@@ -230,16 +291,30 @@ Without that file, release builds still succeed but produce an **unsigned** APK,
 5. `☰` opens the session list to switch or manage sessions
 6. The **Logs** tab shows stats and call details; tap the report icon to generate and share a Markdown report
 
+### Preparing work mode (Agent)
+
+1. **Capabilities**: on the Config screen, check Root / Shizuku status — command execution requires Root; Shizuku cannot run commands
+2. **Workspace**: pick the directory the Agent may access; that SAF grant *is* the boundary, and you are prompted to re-pick if it lapses
+3. **Web search** (optional): enter your Brave Search or SearXNG endpoint and API key
+4. **New session**: choose a permission tier; **Full access** requires ticking the risk acknowledgement
+
 ---
 
 ## Data & Privacy
 
 All data lives in a local SQLite database (`aiapi.db`) on the device:
 
-- API keys are stored in plaintext inside the app's private directory (other apps cannot read them)
+- API keys (model and search) are stored in plaintext inside the app's private directory (other apps cannot read them)
 - No cloud sync for sessions, messages, or logs
 - Requests go straight to the selected vendor; no intermediary
 - Cleartext traffic is enabled so self-hosted `http://` endpoints such as local Ollama work; disable it in [AndroidManifest.xml](app/src/main/AndroidManifest.xml) if you only use HTTPS
+
+**Agent boundaries**
+
+- File access is confined to the SAF-granted workspace, except under the **Full access** tier, which you enable explicitly
+- Attachments are parsed on-device; when you send them, their text or image data becomes part of the request to the vendor you selected
+- Commands run through the local `su` binary — no network relay; Root grants are managed by the system `su`
+- Web search sends your query to the Brave / SearXNG service you configured
 
 ---
 
@@ -247,16 +322,20 @@ All data lives in a local SQLite database (`aiapi.db`) on the device:
 
 **Known limitations**
 
-- API keys are stored in plaintext; no Android Keystore / `EncryptedSharedPreferences` yet
+- API keys (model and search) are stored in plaintext; no Android Keystore / `EncryptedSharedPreferences` yet
 - Context window is fixed to the last 30 messages
-- No image / multimodal input
+- **Command execution requires Root**; Shizuku is limited to status display and permission guidance (Shizuku 13 has no public shell API)
+- The Agent loop stops after 8 rounds and returns whatever it has
+- Attachments are capped at 10 MB; legacy `.doc` / `.ppt` (OLE2 binary) are unsupported — re-save as `.docx` / `.pptx`
+- Workspace grants are SAF-based, so a moved or lapsed directory must be re-selected
 - No automated tests yet
 
 **Roadmap**
 
 - [ ] Encrypted API key storage (Android Keystore)
 - [ ] Configurable context window and token budget
-- [ ] Multimodal (image) input
+- [ ] Root-free command execution via a Shizuku UserService (AIDL)
+- [ ] Legacy Office formats (`.doc` / `.ppt`)
 - [ ] Unit tests and a CI lint gate
 - [ ] Full-text session search
 

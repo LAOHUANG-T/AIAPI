@@ -1,5 +1,5 @@
 name: 功能建议 / Feature request
-description: 提出新功能或改进建议
+description: 提出新功能或改进建议 · Suggest a feature or improvement
 title: "[Feature] "
 labels: ["enhancement"]
 body:
@@ -8,11 +8,13 @@ body:
       value: |
         提出建议前，请先查看 README 的「路线图」一节，避免重复。
 
+        Please check the roadmap in the README first to avoid duplicates.
+
   - type: textarea
     id: problem
     attributes:
-      label: 你遇到的问题是
-      description: 描述使用场景与痛点，而不是直接给方案
+      label: 你遇到的问题是 / The problem
+      description: 描述使用场景与痛点，而不是直接给方案 · Describe the scenario and pain point, not just the solution
       placeholder: "在多个配置之间切换时，每次都要重新选择模型，比较费事……"
     validations:
       required: true
@@ -20,29 +22,33 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: 期望的方案
+      label: 期望的方案 / Proposed solution
     validations:
       required: true
 
   - type: textarea
     id: alternatives
     attributes:
-      label: 考虑过的替代方案
+      label: 考虑过的替代方案 / Alternatives considered
     validations:
       required: false
 
   - type: dropdown
     id: area
     attributes:
-      label: 涉及模块
+      label: 涉及模块 / Area
       multiple: true
       options:
-        - 对话 / 流式渲染
-        - 配置与厂商接入
-        - 日志与报告
-        - 界面与主题
-        - 多语言
-        - 性能
-        - 其他
+        - 工作模式 Agent / Work mode Agent
+        - 文件读写 / File access
+        - 命令执行 / Command execution
+        - 联网搜索 / Web search
+        - 附件 / Attachments
+        - 对话 / 流式渲染 · Chat / streaming
+        - 日志与报告 / Logs & reports
+        - 界面与主题 / UI & theme
+        - 多语言 / i18n
+        - 性能 / Performance
+        - 其他 / Other
     validations:
       required: false

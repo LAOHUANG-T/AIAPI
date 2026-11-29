@@ -28,6 +28,28 @@
 
 即便如此，若你发现能**跨应用读取**、**通过日志或崩溃报告泄露**、或**经 `allowBackup` 备份规则外泄**的路径，请按上述私密渠道报告。
 
+## Agent 能力带来的风险（2.0 起）
+
+工作模式现在可以调用文件、命令与搜索工具，风险面显著扩大：
+
+- **Root 命令执行**：命令以 `su` 身份运行，具备系统最高权限。模型生成的命令不保证安全，建议先用「工作区修改」档位逐条确认
+- **完全权限档位**：允许读写任意可达路径并自动执行命令，可能造成不可逆损失，仅在明确需要时启用
+- **提示词注入**：被搜索到的网页或读取的文件中可能包含恶意指令，诱使模型调用危险工具。这是 LLM Agent 的固有风险，应用无法完全消除
+- **工作目录**：只授权必要的目录，不要把整个内部存储或 `/` 授权出去
+
+如果你发现可以**绕过权限档位**、**越出工作目录**、或**未经用户确认就执行命令**的路径，请按上面的私密渠道报告——这类问题属于安全漏洞。
+
+### English summary
+
+Since 2.0, work mode can call file, command, and search tools:
+
+- Commands run as `su` (full system privileges). Model-generated commands are not guaranteed safe; prefer the "Workspace edit" tier, which asks for confirmation each time
+- The "Full access" tier can read/write any reachable path and execute commands automatically — enable it only when you really need it
+- **Prompt injection** is an inherent risk of LLM agents: fetched pages or read files may try to steer the model into dangerous tool calls
+- Grant only the workspace directories you actually need
+
+Report privately if you can **bypass a permission tier**, **escape the workspace**, or **run a command without user confirmation**.
+
 ## 给使用者的建议
 
 - 使用专用的、可随时吊销且设置了额度上限的 API Key

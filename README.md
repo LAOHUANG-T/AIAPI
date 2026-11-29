@@ -7,10 +7,12 @@
 [![minSdk](https://img.shields.io/badge/minSdk-24-blue)](#)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF?logo=kotlin&logoColor=white)](#)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](#)
-[![Version](https://img.shields.io/badge/version-1.2-success)](#)
+[![Version](https://img.shields.io/badge/version-2.0-success)](#)
 [![Android CI](https://github.com/LAOHUANG-T/AIAPI/actions/workflows/android.yml/badge.svg)](https://github.com/LAOHUANG-T/AIAPI/actions/workflows/android.yml)
 
 一款面向专业用户的 **Android AI 多厂商接入工作台**。支持 OpenAI、Anthropic，以及任意 OpenAI 兼容端点（DeepSeek、Moonshot、本地 Ollama 等），提供流式对话、聊天／工作双模式、系统提示词、完整调用记录与可导出的 Markdown 分析报告。
+
+从 2.0 起，工作模式不再只是一段提示词，而是一个能**读写文件、执行命令、联网搜索**的 Agent，配合工作目录授权与三档权限约束，把「AI 帮你动手」落到真机上。
 
 所有数据只保存在设备本地，不带云端同步，不经过任何中间代理。
 
@@ -19,6 +21,7 @@
 ## 目录
 
 - [功能特性](#功能特性)
+  - [工作模式 Agent（v2.0）](#0-工作模式v20-重构)
 - [性能](#性能)
 - [技术架构](#技术架构)
 - [快速开始](#快速开始)
@@ -31,6 +34,39 @@
 ---
 
 ## 功能特性
+
+### 0. 工作模式（v2.0 重构）
+
+工作模式已从「一段提示词」重构为真正能读写文件、执行命令的 **Agent**：
+
+| 能力 | 实现方式 | 依赖 |
+|---|---|---|
+| 文件读写 / 建目录 / 删除 | SAF（Storage Access Framework）选真实目录 | 无需额外权限 |
+| 执行 shell 命令 | Root（`su`） | 需 Root |
+| 联网搜索 / 网页抓取 | Brave Search / SearXNG + Jsoup | 需自备 API Key |
+
+#### 三档权限（用户选择，硬约束生效）
+
+| 档位 | 读文件 | 写文件 | 执行命令 |
+|---|---|---|---|
+| **严格限制** | ✅ 限工作目录 | ❌ 拒绝 | ❌ 拒绝 |
+| **工作区修改** | ✅ 限工作目录 | ✅ 限工作目录 | ⚠️ 需弹窗确认 |
+| **完全权限** | ✅ 任意路径 | ✅ 任意路径 | ✅ 自动执行 |
+
+> ⚠️ **完全权限**档位在 UI 常驻琥珀色警示，切换时需勾选「我已了解风险」才能确认。
+> AI 可读写工作目录外的任意可达路径并直接执行命令，可能对设备造成不可逆影响。
+
+#### Agent 循环
+
+请求 → 模型返回 tool_calls → 权限判定 →（必要时用户确认）→ 执行 → 结果回传 → 再请求 → … → 最终回答（最多 8 轮）。
+
+每次工具调用以**可折叠卡片**展示在消息下方，展开可看工具名 / 摘要 / 耗时 / 输出。
+
+#### 关于 Shizuku
+
+实测核查 `dev.rikka.shizuku:api:13.1.5` 全部公开 API 后确认：`newProcess` 已移除、`ShizukuShell` 不存在、`SystemServiceHelper` 仅能取 Binder 系统服务。Shizuku 13 唯一能执行代码的途径是自建 AIDL UserService。
+
+**因此本版本 Shizuku 仅作状态展示与授权引导，命令执行只走 Root。** UI 会如实告知用户，不制造错误预期。文件读写完全不依赖 Shizuku。
 
 ### 1. 多厂商 API 接入
 
@@ -139,12 +175,34 @@
 app/src/main/java/net/laohuangmc/aiapi/
 ├── AiApiApp.kt                 应用级依赖容器
 ├── MainActivity.kt             入口（edge-to-edge）
+├── agent/                      Agent 运行时（v2.0）
+│   ├── AgentLoop.kt            请求 → tool_calls → 执行 → 回传 → 再请求（最多 8 轮）
+│   ├── ToolRegistry.kt         工具注册表与 JSON schema
+│   ├── ToolExecutor.kt         权限判定 + 执行分发
+│   ├── ToolModels.kt           工具调用 / 结果模型
+│   ├── OpenAiToolProtocol.kt   OpenAI function calling 协议
+│   ├── AnthropicToolProtocol.kt Anthropic tool_use 协议
+│   └── tools/                  FileTools / CommandTools / SearchTools
+├── attachment/
+│   ├── AllowedTypes.kt         允许的扩展名与 MIME 过滤
+│   └── AttachmentProcessor.kt  文本 / docx / pptx / 图片解析
+├── capability/
+│   ├── CapabilityManager.kt    Root / Shizuku 能力探测与命令路由
+│   ├── RootShell.kt            su 命令执行（带超时与输出上限）
+│   ├── ShizukuShell.kt         Shizuku 状态与授权（不承担命令执行）
+│   └── ShellResult.kt
+├── workspace/
+│   ├── WorkspaceManager.kt     SAF 工作目录授权与路径校验
+│   ├── WorkspaceFile.kt
+│   └── PermissionLevel.kt      三档权限定义
+├── search/
+│   └── SearchService.kt        Brave / SearXNG 搜索 + 网页正文提取
 ├── data/
 │   ├── ChatRepository.kt       业务协调：上下文组装、流式落库、日志写入
 │   ├── ReportGenerator.kt      Markdown 报告生成
 │   ├── model/                  枚举：ProviderType / ChatMode / WorkModeLevel
 │   └── db/
-│       ├── Entities.kt         5 张表的数据模型
+│       ├── Entities.kt         数据模型
 │       ├── AppDatabase.kt      SQLiteOpenHelper 持久层（Flow 驱动刷新）
 │       └── DefaultTemplates.kt 内置提示词模板
 ├── i18n/
@@ -152,12 +210,12 @@ app/src/main/java/net/laohuangmc/aiapi/
 ├── network/
 │   ├── AiModels.kt             AiRequest / StreamEvent / AiApiException
 │   ├── AiClient.kt             OkHttp + SSE，OpenAI / Anthropic 请求构建
-│   ├── StreamParsers.kt        双厂商 SSE 事件解析器
+│   ├── StreamParsers.kt        双厂商 SSE 事件解析器（含 tool_calls）
 │   └── JsonUtils.kt            kotlinx.serialization 辅助扩展
 └── ui/
     ├── AppRoot.kt              底部三 Tab 导航
     ├── theme/                  Color / Theme / Type（深色专业主题）
-    ├── components/             通用组件 + MarkdownText 渲染器
+    ├── components/             通用组件 + MarkdownText / ToolCallCard 等
     ├── viewmodel/MainViewModel.kt   StateFlow 状态管理
     └── screens/                ChatScreen / LogsScreen / SettingsScreen + 对话框
 ```
@@ -171,6 +229,9 @@ app/src/main/java/net/laohuangmc/aiapi/
 | 持久化 | **手写 SQLiteOpenHelper** | 项目使用 AGP 9.5.2，其内置 Kotlin 支持与 KSP 不兼容，Room 注解处理器无法工作；手写 SQLite 零插件依赖、构建稳定。通过内部 `revision` 计数器驱动 Flow 刷新，保留声明式响应式体验 |
 | 网络 | OkHttp + okhttp-sse | 完全掌控流式解析、取消、超时与错误处理，比官方 SDK 更轻量可控 |
 | 序列化 | kotlinx.serialization | 编译期生成、无反射 |
+| 文件访问 | SAF + DocumentFile | 用户选中的目录即权限边界，不申请 `MANAGE_EXTERNAL_STORAGE` |
+| 命令执行 | `su`（Root） | Shizuku 13 已无公开 shell API，命令执行只走 Root，避免给出错误预期 |
+| 网页解析 | Jsoup | 抓取正文、剥离导航噪音，供搜索与 URL 工具共用 |
 
 ---
 
@@ -231,16 +292,30 @@ keyPassword=******
 5. `☰` 打开会话列表，切换／管理会话
 6. 「日志」Tab 查看统计与调用明细，点击报告图标生成并分享 Markdown 报告
 
+### 使用工作模式（Agent）前的准备
+
+1. **能力与权限**：配置页查看 Root / Shizuku 状态 —— 命令执行只走 Root，未 Root 时该能力不可用
+2. **工作目录**：配置页选择 AI 可访问的目录，范围即 SAF 授权范围，未授权时会提示重新选择
+3. **联网搜索**（可选）：填入 Brave Search 或 SearXNG 的端点与 API Key
+4. **新建会话**：选择权限档位；「完全权限」需勾选风险确认后才能启用
+
 ---
 
 ## 数据与隐私
 
 所有数据存储于设备本地 SQLite 数据库（`aiapi.db`）：
 
-- API Key 明文存储于应用私有目录（其他应用无法读取）
+- API Key（模型与搜索）均明文存储于应用私有目录（其他应用无法读取）
 - 会话、消息、日志不含任何云端同步
 - 请求直连所选厂商端点，无中间代理
 - `usesCleartextTraffic` 已开启，以便连接自建的 `http://` 本地 Ollama 等端点；若只用 HTTPS 端点，可在 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 中关闭
+
+**Agent 相关的边界**
+
+- 文件读写严格限定在用户通过 SAF 选定的工作目录内（「完全权限」档位除外，该档位由用户显式启用）
+- 附件在本地解析；随对话发送时，其正文或图片会作为请求内容发给你选择的模型厂商
+- 命令通过本机 `su` 执行，不经过任何网络中继；Root 授权由系统 `su` 管理
+- 联网搜索会把查询词发送给所配置的 Brave / SearXNG 服务
 
 ---
 
@@ -248,16 +323,20 @@ keyPassword=******
 
 **当前限制**
 
-- API Key 为本地明文存储，未使用 Android Keystore / `EncryptedSharedPreferences`
+- API Key（模型与搜索）为本地明文存储，未使用 Android Keystore / `EncryptedSharedPreferences`
 - 上下文窗口固定截取最近 30 条消息
-- 未实现图片／多模态输入
+- **命令执行只支持 Root**；Shizuku 仅用于状态展示与授权引导（Shizuku 13 无公开 shell API）
+- Agent 循环最多 8 轮，达到上限后停止并返回当前结果
+- 附件上限 10MB；旧版 `.doc` / `.ppt`（OLE2 二进制）不支持，请另存为 `.docx` / `.pptx`
+- 工作目录基于 SAF 授权，目录被移动或授权失效后需重新选择
 - 尚无自动化测试
 
 **路线图**
 
 - [ ] API Key 加密存储（Android Keystore）
 - [ ] 可配置的上下文窗口与 token 预算
-- [ ] 多模态（图片）输入
+- [ ] 通过 Shizuku UserService（AIDL）实现免 Root 命令执行
+- [ ] 旧版 Office 格式（`.doc` / `.ppt`）解析
 - [ ] 单元测试与 CI lint 门禁
 - [ ] 会话全文搜索
 

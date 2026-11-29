@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: 安全问题 / Security issue
     url: https://github.com/LAOHUANG-T/AIAPI/security/advisories/new
-    about: 请通过私密渠道报告安全漏洞，不要公开提交。
+    about: 请通过私密渠道报告安全漏洞，不要公开提交。· Report vulnerabilities privately, never in a public issue.
   - name: 使用问题 / Questions
     url: https://github.com/LAOHUANG-T/AIAPI/discussions
-    about: 使用、配置、接入相关的问题请发到 Discussions。
+    about: 使用、配置、接入相关的问题请发到 Discussions。· Ask usage and setup questions in Discussions.
